@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="es" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Deslinde de Responsabilidad (Safe Harbor) — Escudo Financiero Pro</title>
+
+  <link rel="stylesheet" href="assets/css/fonts.css">
+  <link rel="stylesheet" href="assets/fontawesome/css/all.min.css">
+  <link rel="stylesheet" href="assets/css/tailwind.built.css">
+  <link rel="stylesheet" href="assets/css/a11y.css">
+  <link rel="icon" type="image/svg+xml" href="assets/icons/icon.svg">
+  <script>
+    (function () {
+      const saved = localStorage.getItem('escudo_theme');
+      if (saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+        document.documentElement.classList.add('dark');
+      }
+    })();
+  </script>
+  <style>
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #ffffff !important; color: #0f172a !important; }
+      .print-break-inside { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body class="bg-legal-paper dark:bg-obsidian-base text-slate-800 dark:text-slate-200 font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- Barra de progreso -->
+  <div class="fixed top-0 left-0 right-0 h-1 bg-slate-200 dark:bg-obsidian-border z-50 no-print">
+    <div id="read-progress" class="h-full bg-gradient-to-r from-sky-500 to-legal-gold w-0 transition-all duration-100"></div>
+  </div>
+
+  <!-- Header -->
+  <header class="sticky top-0 z-40 bg-white/90 dark:bg-obsidian-surface/90 backdrop-blur-md border-b border-slate-200 dark:border-obsidian-border no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-sky-600 to-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+        </div>
+        <div class="truncate">
+          <p class="font-serif font-bold text-sm sm:text-base text-slate-900 dark:text-white truncate">Escudo Financiero Pro</p>
+          <p class="text-[0.8125rem] font-mono text-slate-500 dark:text-slate-400 truncate">Deslinde de Responsabilidad &amp; Safe Harbor · v2.7</p>
+        </div>
+      </div>
+
+      <nav class="hidden md:flex items-center gap-1.5 bg-slate-100 dark:bg-obsidian-elevated p-1 rounded-xl border border-slate-200 dark:border-obsidian-border">
+        <a href="terminos.html" class="px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors flex items-center gap-1.5">
+          <i class="fa-solid fa-file-contract"></i> Términos de Uso
+        </a>
+        <a href="deslinde.html" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-obsidian-surface text-sky-600 dark:text-sky-400 shadow-xs flex items-center gap-1.5">
+          <i class="fa-solid fa-triangle-exclamation"></i> Deslinde
+        </a>
+        <a href="privacidad.html" class="px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors flex items-center gap-1.5">
+          <i class="fa-solid fa-user-shield"></i> Privacidad LFPDPPP
+        </a>
+      </nav>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button type="button" onclick="window.print()" aria-label="Imprimir o guardar en PDF" title="Imprimir o guardar en PDF" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-obsidian-elevated hover:bg-slate-200 dark:hover:bg-obsidian-border text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-obsidian-border transition-colors flex items-center gap-1.5">
+          <i class="fa-solid fa-print text-sky-500"></i>
+          <span class="hidden sm:inline">Imprimir / PDF</span>
+        </button>
+        <button type="button" onclick="toggleLegalTheme()" aria-label="Cambiar tema claro u oscuro" title="Cambiar tema claro/oscuro" class="w-8 h-8 rounded-lg bg-slate-100 dark:bg-obsidian-elevated hover:bg-slate-200 dark:hover:bg-obsidian-border border border-slate-200 dark:border-obsidian-border flex items-center justify-center text-slate-600 dark:text-amber-400 transition-colors">
+          <i id="theme-icon" class="fa-solid fa-moon text-xs"></i>
+        </button>
+        <a href="index.html" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-legal-gold hover:bg-legal-gold-hover text-white transition-colors flex items-center gap-1.5">
+          <i class="fa-solid fa-arrow-left"></i>
+          <span class="hidden sm:inline">Volver a la App</span>
+        </a>
+      </div>
+    </div>
+
+    <div class="md:hidden px-4 pb-2.5 flex items-center gap-1.5 overflow-x-auto text-xs">
+      <a href="terminos.html" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-obsidian-elevated text-slate-600 dark:text-slate-300 whitespace-nowrap">Términos de Uso</a>
+      <a href="deslinde.html" class="px-2.5 py-1 rounded-lg bg-sky-500/15 text-sky-600 dark:text-sky-400 font-bold border border-sky-500/30 whitespace-nowrap">Deslinde de Responsabilidad</a>
+      <a href="privacidad.html" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-obsidian-elevated text-slate-600 dark:text-slate-300 whitespace-nowrap">Aviso de Privacidad</a>
+    </div>
+  </header>
+
+  <div class="max-w-7xl mx-auto w-full px-4 sm:px-6 py-8 lg:py-10 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-8">
+
+    <!-- TOC -->
+    <aside class="hidden lg:block lg:col-span-3 no-print">
+      <div class="sticky top-24 space-y-5">
+        <div class="p-4 rounded-2xl bg-white dark:bg-obsidian-surface border border-slate-200 dark:border-obsidian-border shadow-xs space-y-3">
+          <p class="text-[0.8125rem] font-mono font-bold uppercase tracking-wider text-slate-400">Secciones del Deslinde</p>
+          <ul class="space-y-1.5 text-xs">
+            <li><a href="#no-asesoria" class="block py-1.5 px-2.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-obsidian-elevated hover:text-sky-500 transition-colors">1. No Asesoría Legal</a></li>
+            <li><a href="#no-radicacion" class="block py-1.5 px-2.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-obsidian-elevated hover:text-sky-500 transition-colors">2. Carga Procesal y Plazos</a></li>
+            <li><a href="#ia-limites" class="block py-1.5 px-2.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-obsidian-elevated hover:text-sky-500 transition-colors">3. Límites de IA y Copiloto</a></li>
+            <li><a href="#nom151-hash" class="block py-1.5 px-2.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-obsidian-elevated hover:text-sky-500 transition-colors">4. Sin Hash Propio / NOM-151</a></li>
+            <li><a href="#radar-panico" class="block py-1.5 px-2.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-obsidian-elevated hover:text-sky-500 transition-colors">5. Radar OSINT y Pánico</a></li>
+            <li><a href="#canales-oficiales" class="block py-1.5 px-2.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-obsidian-elevated hover:text-sky-500 transition-colors">6. Canales Oficiales</a></li>
+          </ul>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Contenido -->
+    <main class="lg:col-span-9 space-y-8">
+      <section class="p-6 sm:p-8 rounded-2xl bg-white dark:bg-obsidian-surface border border-slate-200 dark:border-obsidian-border shadow-xs space-y-4">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="px-2.5 py-0.5 rounded-full font-mono text-[0.8125rem] font-bold bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20 uppercase">Safe Harbor Tecnológico</span>
+          <span class="px-2.5 py-0.5 rounded-full font-mono text-[0.8125rem] font-bold bg-amber-500/10 text-legal-gold border border-amber-500/20">Art. 5° Const. &amp; Art. 2606 CCF</span>
+        </div>
+        <h1 class="font-serif text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white leading-tight">
+          Deslinde Sustantivo de Responsabilidad y Salvaguardas Jurídicas
+        </h1>
+        <p class="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+          Este aviso delimita con total transparencia los alcances, limitaciones técnicas y exclusiones de responsabilidad civil, profesional y regulatoria de <strong>Escudo Financiero Pro</strong> como software cívico auxiliar.
+        </p>
+      </section>
+
+      <section id="no-asesoria" class="scroll-mt-24 p-6 rounded-2xl bg-white dark:bg-obsidian-surface border border-slate-200 dark:border-obsidian-border border-l-4 border-l-legal-gold space-y-3 print-break-inside">
+        <h2 class="font-serif text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+          <i class="fa-solid fa-gavel text-legal-gold"></i> 1. Inexistencia de Asesoría Legal Formal ni Relación Abogado-Cliente
+        </h2>
+        <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+          La Plataforma y sus algoritmos no ejercen la abogacía ni prestan servicios profesionales regulados conforme a la Ley Reglamentaria del Artículo 5° Constitucional y los artículos 2606 a 2615 del Código Civil Federal. La interacción con la página no genera mandato judicial, patrocinio ni relación abogado-cliente. Se recomienda someter cualquier escrito a la revisión de un licenciado en derecho con cédula profesional vigente o acudir a las asesorías gratuitas oficiales de CONDUSEF.
+        </p>
+      </section>
+
+      <section id="no-radicacion" class="scroll-mt-24 p-6 rounded-2xl bg-white dark:bg-obsidian-surface border border-slate-200 dark:border-obsidian-border border-l-4 border-l-sky-500 space-y-3 print-break-inside">
+        <h2 class="font-serif text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+          <i class="fa-solid fa-landmark text-sky-500"></i> 2. No Radicación de Quejas y Carácter Referencial de Plazos (Art. 68 LPDUSF)
+        </h2>
+        <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+          Escudo Financiero Pro es una iniciativa independiente y <strong>no tiene vínculo con CONDUSEF, PROFECO, CNBV, Banxico ni el Ministerio Público</strong>. Descargar un documento en PDF no interpone ni radica la reclamación; el Usuario debe presentarlo y firmarlo personalmente en los portales o delegaciones oficiales.
+        </p>
+        <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+          Asimismo, los contadores de plazos hábiles bancarios CNBV/DOF (20 días CONDUSEF, 30 días UNE, 5 días REDECO, 2 días abono provisional Circular 14/2018) y naturales (45/90/180 días Art. 23 LTOSF; 2 años Art. 65 LPDUSF) y la descarga local de recordatorios <code>.ics</code> en la Hoja de Ruta Post-Descarga son estimaciones cívico-procesales que no sustituyen la notificación oficial en autos ni contemplan suspensiones extraordinarias posteriores a la fecha de corte del calendario.
+        </p>
+      </section>
+
+      <section id="ia-limites" class="scroll-mt-24 p-6 rounded-2xl bg-white dark:bg-obsidian-surface border border-slate-200 dark:border-obsidian-border border-l-4 border-l-indigo-500 space-y-3 print-break-inside">
+        <h2 class="font-serif text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+          <i class="fa-solid fa-robot text-indigo-500"></i> 3. Limitaciones de Inteligencia Artificial (EscudoBot) y Copiloto Procesal
+        </h2>
+        <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+          EscudoBot opera exclusivamente mediante un <strong>motor heurístico y determinista 100% local en el navegador</strong> (sin conexión a servidores LLM externos), pero sus respuestas algorítmicas tienen carácter estrictamente orientativo y no sustituyen el criterio jurídico humano. La función de <strong>Copiloto Procesal</strong> que prellena montos, fechas y entidades hacia el formulario es una herramienta mecanográfica auxiliar; el Usuario es el único responsable de verificar la exactitud fáctica y jurídica antes de emitir cualquier documento.
+        </p>
+      </section>
+
+      <section id="nom151-hash" class="scroll-mt-24 p-6 rounded-2xl bg-white dark:bg-obsidian-surface border border-slate-200 dark:border-obsidian-border border-l-4 border-l-purple-500 space-y-3 print-break-inside">
+        <h2 class="font-serif text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+          <i class="fa-solid fa-fingerprint text-purple-500"></i> 4. Ausencia de Hash Propio y Alcance frente a la NOM-151-SCFI-2016
+        </h2>
+        <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+          La Plataforma <strong>no genera hash ni sello criptográfico propio</strong> sobre los documentos PDF emitidos; únicamente incluye un folio de control interno informativo. Conforme al Código de Comercio y a la <strong>NOM-151-SCFI-2016</strong>, cualquier certificación o Constancia de Conservación de Mensajes de Datos con validez oficial corresponde a un <strong>Prestador de Servicios de Certificación (PSC) acreditado</strong> ante la Secretaría de Economía, contemplado únicamente como integración futura o trámite independiente del Usuario.
+        </p>
+      </section>
+
+      <section id="radar-panico" class="scroll-mt-24 p-6 rounded-2xl bg-white dark:bg-obsidian-surface border border-slate-200 dark:border-obsidian-border border-l-4 border-l-rose-500 space-y-3 print-break-inside">
+        <h2 class="font-serif text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+          <i class="fa-solid fa-person-running text-rose-500"></i> 5. Radar Antifraude (OSINT) y Botón de Pánico (Esc x 3)
+        </h2>
+        <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+          Las alertas del Radar Antifraude, Asistente REUS y directorio SIPRES tienen fines preventivos y pedagógicos; no constituyen sentencias judiciales ni garantizan la autenticidad de terceros que contacten al Usuario por mensajería (suplantación / <em>spoofing</em>). Por su parte, la <strong>Tecla de Pánico</strong> purga de inmediato la bóveda cifrada local (<code>IndexedDB</code>) y los borradores en el navegador para proteger la seguridad inmediata del Usuario, sin cancelar trámites ya radicados ni sustituir la llamada al 911 o 088.
+        </p>
+      </section>
+
+      <section id="canales-oficiales" class="scroll-mt-24 p-6 rounded-2xl bg-slate-100/80 dark:bg-obsidian-surface border border-slate-200 dark:border-obsidian-border space-y-4 print-break-inside">
+        <h2 class="font-serif text-lg font-bold text-slate-900 dark:text-white">6. Directorio de Atención Oficial en México</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+          <div class="p-3.5 rounded-xl bg-white dark:bg-obsidian-elevated border border-slate-200 dark:border-obsidian-border">
+            <strong class="block text-slate-900 dark:text-white">CONDUSEF</strong>
+            <span class="text-slate-500 dark:text-slate-400">Tel: 55 53 400 999</span><br>
+            <a href="https://www.condusef.gob.mx" target="_blank" rel="noopener noreferrer" class="text-sky-600 dark:text-sky-400 hover:underline">condusef.gob.mx</a>
+          </div>
+          <div class="p-3.5 rounded-xl bg-white dark:bg-obsidian-elevated border border-slate-200 dark:border-obsidian-border">
+            <strong class="block text-slate-900 dark:text-white">PROFECO</strong>
+            <span class="text-slate-500 dark:text-slate-400">Tel: 55 5568 8722</span><br>
+            <a href="https://www.gob.mx/profeco" target="_blank" rel="noopener noreferrer" class="text-sky-600 dark:text-sky-400 hover:underline">gob.mx/profeco</a>
+          </div>
+          <div class="p-3.5 rounded-xl bg-white dark:bg-obsidian-elevated border border-slate-200 dark:border-obsidian-border">
+            <strong class="block text-slate-900 dark:text-white">Policía Cibernética / Emergencias</strong>
+            <span class="text-slate-500 dark:text-slate-400">Guardia Nacional: 088 · Emergencias: 911</span>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <footer class="border-t border-slate-200 dark:border-obsidian-border py-6 px-4 text-center text-xs text-slate-500 dark:text-slate-400 no-print">
+    <p>© 2026 Escudo Financiero Pro · Deslinde de Responsabilidad · México</p>
+  </footer>
+
+  <script>
+    function syncThemeIcon() {
+      const isDark = document.documentElement.classList.contains('dark');
+      const icon = document.getElementById('theme-icon');
+      if (icon) icon.className = isDark ? 'fa-solid fa-sun text-xs' : 'fa-solid fa-moon text-xs';
+    }
+    function toggleLegalTheme() {
+      document.documentElement.classList.toggle('dark');
+      localStorage.setItem('escudo_theme', document.documentElement.classList.contains('dark') ? 'dark' : 'light');
+      syncThemeIcon();
+    }
+    syncThemeIcon();
+    window.addEventListener('scroll', () => {
+      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+      const pct = docHeight > 0 ? Math.min(100, (window.scrollY / docHeight) * 100) : 0;
+      const bar = document.getElementById('read-progress');
+      if (bar) bar.style.width = pct + '%';
+    });
+  </script>
+</body>
+</html>
