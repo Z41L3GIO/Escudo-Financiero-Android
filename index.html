@@ -481,6 +481,197 @@
         padding-right: 0;
       }
     }
+
+    /* Tabla de Auditoría SIPRES responsiva (6 cols escritorio >=1360px / 4 cols tablet / tarjetas en móvil) */
+    #sipres-table-container .audit-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    #sipres-table-container .audit-th-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      white-space: nowrap;
+    }
+    #sipres-table-container .audit-th-btn i {
+      margin-left: 0;
+      flex-shrink: 0;
+    }
+    #sipres-table-container .audit-inline-meta {
+      display: none;
+    }
+    #sipres-table-container .audit-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 0.375rem;
+    }
+    #sipres-table-container .audit-actions-secondary {
+      display: flex;
+      align-items: center;
+      gap: 0.375rem;
+    }
+    #sipres-table-container .audit-status-badge {
+      white-space: nowrap;
+    }
+    #sipres-table-container .audit-alert-full {
+      display: inline;
+    }
+    #sipres-table-container .audit-alert-short {
+      display: none;
+    }
+
+    /* En <1600px (o <1760px con A+) mantener acciones compactas en 2 filas y alerta corta para evitar scroll horizontal */
+    @media (max-width: 1599px) {
+      #sipres-table-container .audit-alert-full { display: none; }
+      #sipres-table-container .audit-alert-short { display: inline; }
+      #sipres-table-container .audit-actions {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.35rem;
+        min-width: 8.5rem;
+      }
+      #sipres-table-container .audit-actions-secondary {
+        display: flex;
+        gap: 0.35rem;
+      }
+      #sipres-table-container .audit-actions-secondary > button {
+        flex: 1 1 0%;
+        justify-content: center;
+      }
+      #sipres-table-container .audit-queja-btn {
+        width: 100%;
+        justify-content: center;
+      }
+      #sipres-table-container th,
+      #sipres-table-container td {
+        padding: 0.65rem 0.6rem;
+      }
+      #sipres-table-container td.audit-col-desktop-only.max-w-xs {
+        max-width: 12rem;
+      }
+    }
+    @media (max-width: 1759px) {
+      html.text-scale-lg #sipres-table-container .audit-alert-full { display: none; }
+      html.text-scale-lg #sipres-table-container .audit-alert-short { display: inline; }
+      html.text-scale-lg #sipres-table-container .audit-actions {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.35rem;
+        min-width: 8.5rem;
+      }
+      html.text-scale-lg #sipres-table-container .audit-actions-secondary {
+        display: flex;
+        gap: 0.35rem;
+      }
+      html.text-scale-lg #sipres-table-container .audit-actions-secondary > button {
+        flex: 1 1 0%;
+        justify-content: center;
+      }
+      html.text-scale-lg #sipres-table-container .audit-queja-btn {
+        width: 100%;
+        justify-content: center;
+      }
+    }
+
+    /* Tablet (<1360px) y <1560px con A+: 4 columnas limpias (Razón social y Sector integrados debajo de Institución) */
+    @media (max-width: 1359px) {
+      #sipres-table-container .audit-col-desktop-only { display: none; }
+      #sipres-table-container .audit-inline-meta { display: block; }
+    }
+    @media (max-width: 1559px) {
+      html.text-scale-lg #sipres-table-container .audit-col-desktop-only { display: none; }
+      html.text-scale-lg #sipres-table-container .audit-inline-meta { display: block; }
+    }
+    /* Tablet horizontal con sidebar abierto y A+: padding extra compacto para cero scroll horizontal */
+    @media (max-width: 1120px) {
+      html.text-scale-lg #sipres-table-container th,
+      html.text-scale-lg #sipres-table-container td {
+        padding: 0.55rem 0.45rem;
+      }
+      html.text-scale-lg #sipres-table-container .audit-actions {
+        min-width: 0;
+      }
+      html.text-scale-lg #sipres-table-container .audit-actions-secondary > button,
+      html.text-scale-lg #sipres-table-container .audit-queja-btn {
+        padding-left: 0.45rem;
+        padding-right: 0.45rem;
+      }
+      html.text-scale-lg #sipres-table-container .audit-cell-name {
+        overflow-wrap: anywhere;
+      }
+    }
+
+    /* En tablet vertical estrecho (< 700px) con A+ o móvil (< 640px): cada fila se apila como mini-tarjeta */
+    @media (max-width: 639px) {
+      #sipres-table-container .audit-table thead {
+        display: none;
+      }
+      #sipres-table-container .audit-table,
+      #sipres-table-container .audit-table tbody {
+        display: block;
+        width: 100%;
+      }
+      #sipres-table-container .audit-table tbody tr {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        grid-template-areas:
+          "folio status"
+          "name name"
+          "actions actions";
+        gap: 0.5rem 0.75rem;
+        padding: 0.875rem 1rem;
+        align-items: center;
+      }
+      #sipres-table-container .audit-table td {
+        padding: 0 !important;
+        border: 0 !important;
+        text-align: left !important;
+      }
+      #sipres-table-container .audit-cell-folio { grid-area: folio; }
+      #sipres-table-container .audit-cell-status { grid-area: status; justify-self: end; }
+      #sipres-table-container .audit-cell-name { grid-area: name; min-width: 0; }
+      #sipres-table-container .audit-cell-actions { grid-area: actions; }
+      #sipres-table-container .audit-actions {
+        min-width: 0;
+        width: 100%;
+      }
+    }
+    /* Tablet vertical (640–779px) con A+: también apilar filas para lectura ultra cómoda */
+    @media (min-width: 640px) and (max-width: 779px) {
+      html.text-scale-lg #sipres-table-container .audit-table thead {
+        display: none;
+      }
+      html.text-scale-lg #sipres-table-container .audit-table,
+      html.text-scale-lg #sipres-table-container .audit-table tbody {
+        display: block;
+        width: 100%;
+      }
+      html.text-scale-lg #sipres-table-container .audit-table tbody tr {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        grid-template-areas:
+          "folio status"
+          "name name"
+          "actions actions";
+        gap: 0.5rem 0.75rem;
+        padding: 0.95rem 1.1rem;
+        align-items: center;
+      }
+      html.text-scale-lg #sipres-table-container .audit-table td {
+        padding: 0 !important;
+        border: 0 !important;
+        text-align: left !important;
+      }
+      html.text-scale-lg #sipres-table-container .audit-cell-folio { grid-area: folio; }
+      html.text-scale-lg #sipres-table-container .audit-cell-status { grid-area: status; justify-self: end; }
+      html.text-scale-lg #sipres-table-container .audit-cell-name { grid-area: name; min-width: 0; }
+      html.text-scale-lg #sipres-table-container .audit-cell-actions { grid-area: actions; }
+      html.text-scale-lg #sipres-table-container .audit-actions {
+        min-width: 0;
+        width: 100%;
+      }
+    }
   </style>
 </head>
 <body class="h-full bg-slate-50 dark:bg-obsidian-base text-slate-900 dark:text-slate-100 font-sans antialiased flex flex-col overflow-hidden">
@@ -861,15 +1052,15 @@
           <!-- CONTENEDOR 2: MODO TABLA DE AUDITORÍA -->
           <div id="sipres-table-container" class="hidden bg-white dark:bg-obsidian-surface rounded-xl border border-slate-200 dark:border-obsidian-border overflow-hidden shadow-sm">
             <div class="overflow-x-auto">
-              <table class="w-full text-left text-xs">
+              <table class="audit-table w-full text-left text-xs">
                 <thead class="bg-slate-100 dark:bg-obsidian-elevated text-slate-600 dark:text-slate-300 font-semibold sticky top-0 uppercase tracking-wider text-[0.8125rem] border-b border-slate-200 dark:border-obsidian-border">
                   <tr>
-                    <th class="p-3.5 cursor-pointer hover:text-legal-gold select-none" onclick="PreviewApp.sortSipresTable('f')">Folio SIPRES <i class="fa-solid fa-sort text-[0.8125rem] ml-1 opacity-60"></i></th>
-                    <th class="p-3.5 cursor-pointer hover:text-legal-gold select-none" onclick="PreviewApp.sortSipresTable('n')">Nombre Comercial <i class="fa-solid fa-sort text-[0.8125rem] ml-1 opacity-60"></i></th>
-                    <th class="p-3.5 cursor-pointer hover:text-legal-gold select-none" onclick="PreviewApp.sortSipresTable('s')">Razón Social Oficial <i class="fa-solid fa-sort text-[0.8125rem] ml-1 opacity-60"></i></th>
-                    <th class="p-3.5 cursor-pointer hover:text-legal-gold select-none" onclick="PreviewApp.sortSipresTable('t')">Sector <i class="fa-solid fa-sort text-[0.8125rem] ml-1 opacity-60"></i></th>
-                    <th class="p-3.5 cursor-pointer hover:text-legal-gold select-none" onclick="PreviewApp.sortSipresTable('e')">Estatus <i class="fa-solid fa-sort text-[0.8125rem] ml-1 opacity-60"></i></th>
-                    <th class="p-3.5 text-right">Acciones</th>
+                    <th class="p-3.5 cursor-pointer hover:text-legal-gold select-none whitespace-nowrap" onclick="PreviewApp.sortSipresTable('f')"><span class="audit-th-btn"><span>Folio<span class="hidden xl:inline"> SIPRES</span></span><i class="fa-solid fa-sort text-[0.8125rem] opacity-60"></i></span></th>
+                    <th class="p-3.5 cursor-pointer hover:text-legal-gold select-none whitespace-nowrap" onclick="PreviewApp.sortSipresTable('n')"><span class="audit-th-btn"><span>Institución</span><i class="fa-solid fa-sort text-[0.8125rem] opacity-60"></i></span></th>
+                    <th class="audit-col-desktop-only p-3.5 cursor-pointer hover:text-legal-gold select-none whitespace-nowrap" onclick="PreviewApp.sortSipresTable('s')"><span class="audit-th-btn"><span>Razón Social Oficial</span><i class="fa-solid fa-sort text-[0.8125rem] opacity-60"></i></span></th>
+                    <th class="audit-col-desktop-only p-3.5 cursor-pointer hover:text-legal-gold select-none whitespace-nowrap" onclick="PreviewApp.sortSipresTable('t')"><span class="audit-th-btn"><span>Sector</span><i class="fa-solid fa-sort text-[0.8125rem] opacity-60"></i></span></th>
+                    <th class="p-3.5 cursor-pointer hover:text-legal-gold select-none whitespace-nowrap" onclick="PreviewApp.sortSipresTable('e')"><span class="audit-th-btn"><span>Estatus</span><i class="fa-solid fa-sort text-[0.8125rem] opacity-60"></i></span></th>
+                    <th class="p-3.5 text-right whitespace-nowrap">Acciones</th>
                   </tr>
                 </thead>
                 <tbody id="sipres-table-body" class="divide-y divide-slate-100 dark:divide-obsidian-border">
@@ -4897,7 +5088,7 @@ Muchas gracias por su apoyo y comprensión.</textarea>
   <!-- =========================================================================
        BARRA FLOTANTE DE COMPARACIÓN RÁPIDA (HASTA 3 INSTITUCIONES)
        ========================================================================= -->
-  <div id="floating-compare-bar" class="hidden fixed bottom-20 lg:bottom-5 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-2rem)] sm:w-auto max-w-2xl bg-white/95 dark:bg-obsidian-surface/95 backdrop-blur-md border border-legal-gold/40 shadow-2xl rounded-2xl p-3.5 flex flex-wrap items-center justify-center sm:justify-between gap-3">
+  <div id="floating-compare-bar" class="hidden fixed bottom-20 lg:bottom-5 left-1/2 -translate-x-1/2 z-30 w-[calc(100%-2rem)] sm:w-auto max-w-2xl bg-white/95 dark:bg-obsidian-surface/95 backdrop-blur-md border border-legal-gold/40 shadow-2xl rounded-2xl p-3.5 flex flex-wrap items-center justify-center sm:justify-between gap-3">
     <div class="flex items-center gap-2 text-xs font-semibold text-slate-800 dark:text-white">
       <span class="w-6 h-6 rounded-lg bg-legal-gold/15 text-legal-gold flex items-center justify-center">
         <i class="fa-solid fa-code-compare text-[0.8125rem]"></i>
@@ -8549,22 +8740,22 @@ Muchas gracias por su apoyo y comprensión.</textarea>
         const g = entity.garantia_depositos;
         if (g && g.aplica_ipab) {
           return compact
-            ? `<span class="inline-flex items-center px-2 py-0.5 rounded text-[0.8125rem] font-semibold bg-emerald-500/10 text-legal-emerald border border-emerald-500/20" title="Depósitos protegidos por el IPAB hasta por 400,000 UDIS"><i class="fa-solid fa-vault mr-1"></i>IPAB 400k UDIS</span>`
+            ? `<span class="inline-flex items-center px-2 py-0.5 rounded text-[0.8125rem] font-semibold bg-emerald-500/10 text-legal-emerald border border-emerald-500/20 whitespace-nowrap" title="Depósitos protegidos por el IPAB hasta por 400,000 UDIS"><i class="fa-solid fa-vault mr-1 shrink-0"></i>IPAB 400k UDIS</span>`
             : `<span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-500/10 text-legal-emerald border border-emerald-500/25"><i class="fa-solid fa-vault mr-1.5"></i>${this.escapeHtml(g.fondo_alterno || 'IPAB (hasta 400,000 UDIS)')}</span>`;
         }
         if (g && (g.nivel === 'medio' || String(g.fondo_alterno || '').includes('25,000'))) {
           return compact
-            ? `<span class="inline-flex items-center px-2 py-0.5 rounded text-[0.8125rem] font-semibold bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-500/20" title="${this.escapeHtml(g.fondo_alterno)}"><i class="fa-solid fa-shield-halved mr-1"></i>Fondo 25k UDIS</span>`
+            ? `<span class="inline-flex items-center px-2 py-0.5 rounded text-[0.8125rem] font-semibold bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-500/20 whitespace-nowrap" title="${this.escapeHtml(g.fondo_alterno)}"><i class="fa-solid fa-shield-halved mr-1 shrink-0"></i>Fondo 25k UDIS</span>`
             : `<span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-500/25"><i class="fa-solid fa-shield-halved mr-1.5"></i>${this.escapeHtml(g.fondo_alterno)}</span>`;
         }
         if (entity.sector_codigo === 'IFPE' || entity.sector_codigo === 'IFC' || (g && String(g.fondo_alterno || '').includes('SIN GARANT'))) {
           return compact
-            ? `<span class="inline-flex items-center px-2 py-0.5 rounded text-[0.8125rem] font-bold bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/25" title="Fintech regulada bajo Ley Fintech: recursos sin seguro IPAB (Arts. 11/15/22)"><i class="fa-solid fa-triangle-exclamation mr-1"></i>Sin IPAB (Ley Fintech)</span>`
+            ? `<span class="inline-flex items-center px-2 py-0.5 rounded text-[0.8125rem] font-bold bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/25 whitespace-nowrap" title="Fintech regulada bajo Ley Fintech: recursos sin seguro IPAB (Arts. 11/15/22)"><i class="fa-solid fa-triangle-exclamation mr-1 shrink-0"></i>Sin IPAB (Ley Fintech)</span>`
             : `<span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/30"><i class="fa-solid fa-triangle-exclamation mr-1.5"></i>${this.escapeHtml((g && g.fondo_alterno) || 'SIN GARANTÍA IPAB — Ley Fintech')}</span>`;
         }
         if (g && g.fondo_alterno) {
           return compact
-            ? `<span class="inline-flex items-center px-2 py-0.5 rounded text-[0.8125rem] font-medium bg-slate-100 dark:bg-obsidian-elevated text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-obsidian-border">${this.escapeHtml(g.fondo_alterno)}</span>`
+            ? `<span class="inline-flex items-center px-2 py-0.5 rounded text-[0.8125rem] font-medium bg-slate-100 dark:bg-obsidian-elevated text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-obsidian-border whitespace-nowrap">${this.escapeHtml(g.fondo_alterno)}</span>`
             : `<span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-obsidian-elevated text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-obsidian-border">${this.escapeHtml(g.fondo_alterno)}</span>`;
         }
         return '';
@@ -8668,34 +8859,52 @@ Muchas gracias por su apoyo y comprensión.</textarea>
           const isCompared = this.comparatorList.some(c => c.f === item.f);
           return `
             <tr class="hover:bg-slate-50 dark:hover:bg-obsidian-elevated/50 transition-colors">
-              <td class="p-3.5 font-mono text-slate-500 text-[0.8125rem]">${this.escapeHtml(item.f)}</td>
-              <td class="p-3.5">
-                <button type="button" onclick="PreviewApp.openExpediente('${item.f}')" class="font-serif font-bold text-slate-900 dark:text-white hover:text-legal-gold text-sm text-left transition-colors">
+              <td class="audit-cell-folio p-3.5 font-mono text-slate-500 text-[0.8125rem] whitespace-nowrap align-top">${this.escapeHtml(item.f)}</td>
+              <td class="audit-cell-name p-3.5 min-w-0 align-top">
+                <button type="button" onclick="PreviewApp.openExpediente('${item.f}')" class="font-serif font-bold text-slate-900 dark:text-white hover:text-legal-gold text-sm text-left transition-colors leading-snug">
                   ${this.escapeHtml(item.n)}
                 </button>
                 <div class="text-[0.8125rem] text-slate-400">${this.escapeHtml(item.d)}</div>
+                <div class="audit-inline-meta mt-1 space-y-1 min-w-0">
+                  <div class="text-[0.8125rem] text-slate-500 dark:text-slate-400 line-clamp-2 leading-snug" title="${this.escapeHtml(item.s)}">${this.escapeHtml(item.s)}</div>
+                  <div class="flex flex-wrap items-center gap-1.5 text-[0.8125rem] text-slate-500 dark:text-slate-400">
+                    <span>${this.escapeHtml(item.t)}</span>
+                    ${this.getDepositGuaranteeBadge(item, true)}
+                  </div>
+                </div>
               </td>
-              <td class="p-3.5 text-slate-600 dark:text-slate-400 text-xs max-w-xs truncate" title="${this.escapeHtml(item.s)}">${this.escapeHtml(item.s)}</td>
-              <td class="p-3.5 text-slate-500 text-xs">
-                <div>${this.escapeHtml(item.t)}</div>
+              <td class="audit-col-desktop-only p-3.5 text-slate-600 dark:text-slate-400 text-xs max-w-xs truncate align-top" title="${this.escapeHtml(item.s)}">${this.escapeHtml(item.s)}</td>
+              <td class="audit-col-desktop-only p-3.5 text-slate-500 text-xs align-top">
+                <div class="leading-snug">${this.escapeHtml(item.t)}</div>
                 <div class="mt-1">${this.getDepositGuaranteeBadge(item, true)}</div>
               </td>
-              <td class="p-3.5">
-                <span class="inline-flex items-center px-2 py-0.5 rounded text-[0.8125rem] font-semibold ${item.a ? 'bg-amber-500/10 text-legal-gold border border-legal-gold/20' : 'bg-emerald-500/10 text-legal-emerald border border-emerald-500/20'}">
-                  ${item.a ? 'Alerta WhatsApp' : this.escapeHtml(item.e)}
-                </span>
+              <td class="audit-cell-status p-3.5 align-top">
+                ${item.a ? `
+                  <span class="audit-status-badge inline-flex items-center px-2 py-0.5 rounded text-[0.8125rem] font-bold bg-amber-500/10 text-legal-gold border border-legal-gold/30" title="Suplantación Detectada">
+                    <i class="fa-solid fa-triangle-exclamation mr-1 shrink-0"></i>
+                    <span class="audit-alert-full">Suplantación Detectada</span>
+                    <span class="audit-alert-short">Suplantación</span>
+                  </span>
+                ` : `
+                  <span class="audit-status-badge inline-flex items-center px-2 py-0.5 rounded text-[0.8125rem] font-bold ${item.r === 'REGULADA' ? 'bg-emerald-500/10 text-legal-emerald border-emerald-500/20' : 'bg-slate-200/70 dark:bg-obsidian-elevated text-slate-500 border-slate-300 dark:border-obsidian-border'} border">
+                    <i class="fa-solid ${item.r === 'REGULADA' ? 'fa-circle-check' : 'fa-clock-rotate-left'} mr-1 shrink-0"></i>
+                    <span>${this.escapeHtml(item.e)}</span>
+                  </span>
+                `}
               </td>
-              <td class="p-3.5 text-right">
-                <div class="inline-flex items-center justify-end gap-1.5">
-                  <button type="button" onclick="PreviewApp.openExpediente('${item.f}')" class="px-2 py-1 rounded bg-slate-100 dark:bg-obsidian-elevated hover:border-legal-gold/50 border border-slate-200 dark:border-obsidian-border text-[0.8125rem] font-medium text-slate-700 dark:text-slate-300" title="Ver Ficha Oficial">
-                    Ficha
-                  </button>
-                  <button type="button" onclick="PreviewApp.toggleComparator('${item.f}')" class="px-2 py-1 rounded border text-[0.8125rem] font-semibold flex items-center gap-1 transition-colors ${isCompared ? 'bg-legal-gold/15 text-legal-gold border-legal-gold/50' : 'bg-slate-100 dark:bg-obsidian-elevated hover:border-legal-gold/50 border-slate-200 dark:border-obsidian-border text-slate-700 dark:text-slate-300'}" title="Comparar institución">
-                    <i class="fa-solid ${isCompared ? 'fa-check' : 'fa-code-compare'} text-[0.8125rem]"></i>
-                    <span>${isCompared ? 'Comparando' : 'Comparar'}</span>
-                  </button>
-                  <button type="button" onclick="PreviewApp.startQuejaByFolio('${item.f}')" class="px-2.5 py-1 rounded bg-slate-900 dark:bg-legal-gold hover:opacity-90 text-[0.8125rem] font-semibold text-white whitespace-nowrap">
-                    Realizar Queja
+              <td class="audit-cell-actions p-3.5 text-right align-top">
+                <div class="audit-actions">
+                  <div class="audit-actions-secondary">
+                    <button type="button" onclick="PreviewApp.openExpediente('${item.f}')" class="px-2 py-1 rounded bg-slate-100 dark:bg-obsidian-elevated hover:border-legal-gold/50 border border-slate-200 dark:border-obsidian-border text-[0.8125rem] font-medium text-slate-700 dark:text-slate-300 whitespace-nowrap flex items-center gap-1" title="Ver Ficha Oficial">
+                      <span>Ficha</span>
+                    </button>
+                    <button type="button" onclick="PreviewApp.toggleComparator('${item.f}')" class="px-2 py-1 rounded border text-[0.8125rem] font-semibold flex items-center gap-1 transition-colors whitespace-nowrap ${isCompared ? 'bg-legal-gold/15 text-legal-gold border-legal-gold/50' : 'bg-slate-100 dark:bg-obsidian-elevated hover:border-legal-gold/50 border-slate-200 dark:border-obsidian-border text-slate-700 dark:text-slate-300'}" title="Comparar institución">
+                      <i class="fa-solid ${isCompared ? 'fa-check' : 'fa-code-compare'} text-[0.8125rem] shrink-0"></i>
+                      <span>${isCompared ? 'Comparando' : 'Comparar'}</span>
+                    </button>
+                  </div>
+                  <button type="button" onclick="PreviewApp.startQuejaByFolio('${item.f}')" class="audit-queja-btn px-2.5 py-1 rounded bg-slate-900 dark:bg-legal-gold hover:opacity-90 text-[0.8125rem] font-semibold text-white whitespace-nowrap flex items-center gap-1">
+                    <span>Realizar Queja</span>
                   </button>
                 </div>
               </td>
