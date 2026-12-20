@@ -427,6 +427,60 @@
     @media (max-width: 1365px) {
       html.text-scale-lg .topbar-panic-label { display: none; }
     }
+
+    /* Directorio SIPRES: evita fichas apretadas en tablet horizontal o con escala A+ (máx. 3 columnas en escritorio) */
+    #sipres-grid-container {
+      grid-template-columns: repeat(1, minmax(0, 1fr));
+    }
+    @media (min-width: 720px) {
+      #sipres-grid-container {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+    @media (min-width: 1200px) {
+      #sipres-grid-container {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+    @media (min-width: 1200px) and (max-width: 1399px) {
+      html.text-scale-lg #sipres-grid-container {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+    @media (max-width: 779px) {
+      html.text-scale-lg #sipres-grid-container {
+        grid-template-columns: repeat(1, minmax(0, 1fr));
+      }
+    }
+
+    /* Colapso del sidebar solo en escritorio (lg >= 1024px): el cajón móvil/tablet siempre muestra textos y contadores */
+    #sidebar-collapsed-footer {
+      display: none;
+    }
+    @media (min-width: 1024px) {
+      #main-sidebar.sidebar-is-collapsed {
+        width: 5rem;
+      }
+      #main-sidebar.sidebar-is-collapsed #sidebar-brand-header {
+        padding-left: 0;
+        padding-right: 0;
+        justify-content: center;
+      }
+      #main-sidebar.sidebar-is-collapsed #sidebar-brand-link {
+        gap: 0;
+      }
+      #main-sidebar.sidebar-is-collapsed .sidebar-text-element {
+        display: none;
+      }
+      #main-sidebar.sidebar-is-collapsed #sidebar-collapsed-footer {
+        display: flex;
+      }
+      #main-sidebar.sidebar-is-collapsed .sidebar-nav-btn {
+        justify-content: center;
+        padding-left: 0;
+        padding-right: 0;
+      }
+    }
   </style>
 </head>
 <body class="h-full bg-slate-50 dark:bg-obsidian-base text-slate-900 dark:text-slate-100 font-sans antialiased flex flex-col overflow-hidden">
@@ -8260,8 +8314,6 @@ Muchas gracias por su apoyo y comprensión.</textarea>
 
       toggleSidebar(persist = true) {
         const sidebar = document.getElementById('main-sidebar');
-        const brandHeader = document.getElementById('sidebar-brand-header');
-        const collapsedFooter = document.getElementById('sidebar-collapsed-footer');
         const icon = document.getElementById('sidebar-toggle-icon');
 
         this.sidebarCollapsed = !this.sidebarCollapsed;
@@ -8271,33 +8323,16 @@ Muchas gracias por su apoyo y comprensión.</textarea>
           try { localStorage.setItem('escudo_sidebar_collapsed', isCollapsed ? '1' : '0'); } catch (e) {}
         }
 
-        sidebar.classList.toggle('lg:w-20', isCollapsed);
-        sidebar.classList.toggle('lg:w-64', !isCollapsed);
-
-        brandHeader.classList.toggle('px-0', isCollapsed);
-        brandHeader.classList.toggle('lg:px-0', isCollapsed);
-        brandHeader.classList.toggle('lg:justify-center', isCollapsed);
-        brandHeader.classList.toggle('px-5', !isCollapsed);
-        brandHeader.classList.toggle('lg:px-5', !isCollapsed);
-        brandHeader.classList.toggle('lg:justify-start', !isCollapsed);
-
-        const brandLink = document.getElementById('sidebar-brand-link');
-        if (brandLink) {
-          brandLink.classList.toggle('gap-0', isCollapsed);
-          brandLink.classList.toggle('gap-3', !isCollapsed);
-        }
-
-        document.querySelectorAll('.sidebar-text-element').forEach(el => {
-          el.style.display = isCollapsed ? 'none' : '';
-        });
-
-        if (collapsedFooter) {
-          collapsedFooter.classList.toggle('hidden', !isCollapsed);
-          collapsedFooter.classList.toggle('flex', isCollapsed);
+        if (sidebar) {
+          sidebar.classList.toggle('sidebar-is-collapsed', isCollapsed);
+          sidebar.classList.toggle('lg:w-20', isCollapsed);
+          sidebar.classList.toggle('lg:w-64', !isCollapsed);
         }
 
         this.updateSidebarNavStyles();
-        icon.className = isCollapsed ? 'fa-solid fa-angles-right text-[0.8125rem]' : 'fa-solid fa-angles-left text-[0.8125rem]';
+        if (icon) {
+          icon.className = isCollapsed ? 'fa-solid fa-angles-right text-[0.8125rem]' : 'fa-solid fa-angles-left text-[0.8125rem]';
+        }
       },
 
       toggleMobileSidebar() {
@@ -8380,15 +8415,14 @@ Muchas gracias por su apoyo y comprensión.</textarea>
       },
 
       updateSidebarNavStyles() {
-        const alignClasses = this.sidebarCollapsed ? 'justify-center px-0' : 'justify-between px-3';
         document.querySelectorAll('.sidebar-nav-btn').forEach(btn => {
           const isActive = btn.getAttribute('data-tab') === this.currentTab;
           const iconEl = btn.querySelector('i');
           if (isActive) {
-            btn.className = `sidebar-nav-btn w-full flex items-center ${alignClasses} py-2.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-obsidian-elevated text-slate-900 dark:text-white border-l-4 border-legal-gold`;
+            btn.className = 'sidebar-nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-obsidian-elevated text-slate-900 dark:text-white border-l-4 border-legal-gold';
             if (iconEl) iconEl.classList.add('text-legal-gold');
           } else {
-            btn.className = `sidebar-nav-btn w-full flex items-center ${alignClasses} py-2.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-obsidian-elevated transition-colors border-l-4 border-transparent`;
+            btn.className = 'sidebar-nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-obsidian-elevated transition-colors border-l-4 border-transparent';
             if (iconEl) iconEl.classList.remove('text-legal-gold');
           }
         });
@@ -8568,18 +8602,18 @@ Muchas gracias por su apoyo y comprensión.</textarea>
           gridCont.innerHTML = list.map(item => {
           const isCompared = this.comparatorList.some(c => c.f === item.f);
           return `
-            <div class="bg-white dark:bg-obsidian-surface rounded-2xl border ${isCompared ? 'border-legal-gold ring-1 ring-legal-gold/30' : 'border-slate-200 dark:border-obsidian-border'} p-5 hover:border-legal-gold/60 dark:hover:border-legal-gold/60 hover:shadow-lg transition-all flex flex-col justify-between group">
+            <div class="bg-white dark:bg-obsidian-surface rounded-2xl border ${isCompared ? 'border-legal-gold ring-1 ring-legal-gold/30' : 'border-slate-200 dark:border-obsidian-border'} p-5 hover:border-legal-gold/60 dark:hover:border-legal-gold/60 hover:shadow-lg transition-all flex flex-col justify-between min-w-0 overflow-hidden group">
               <div>
-                <div class="flex items-start justify-between gap-2 mb-2.5">
-                  <span class="inline-flex items-center px-2 py-0.5 rounded text-[0.8125rem] font-mono font-semibold bg-slate-100 dark:bg-obsidian-elevated text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-obsidian-border">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                  <span class="inline-flex items-center px-2 py-0.5 rounded text-[0.8125rem] font-mono font-semibold bg-slate-100 dark:bg-obsidian-elevated text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-obsidian-border whitespace-nowrap shrink-0">
                     FOLIO ${this.escapeHtml(item.f)}
                   </span>
                   ${item.a ? `
-                    <span class="inline-flex items-center px-2 py-0.5 rounded text-[0.8125rem] font-bold bg-amber-500/10 text-legal-gold border border-legal-gold/30">
+                    <span class="inline-flex items-center px-2 py-0.5 rounded text-[0.8125rem] font-bold bg-amber-500/10 text-legal-gold border border-legal-gold/30 whitespace-nowrap shrink-0">
                       <i class="fa-solid fa-triangle-exclamation mr-1"></i> Suplantación Detectada
                     </span>
                   ` : `
-                    <span class="inline-flex items-center px-2 py-0.5 rounded text-[0.8125rem] font-bold ${item.r === 'REGULADA' ? 'bg-emerald-500/10 text-legal-emerald border-emerald-500/20' : 'bg-slate-200/70 dark:bg-obsidian-elevated text-slate-500 border-slate-300 dark:border-obsidian-border'} border">
+                    <span class="inline-flex items-center px-2 py-0.5 rounded text-[0.8125rem] font-bold ${item.r === 'REGULADA' ? 'bg-emerald-500/10 text-legal-emerald border-emerald-500/20' : 'bg-slate-200/70 dark:bg-obsidian-elevated text-slate-500 border-slate-300 dark:border-obsidian-border'} border whitespace-nowrap shrink-0">
                       <i class="fa-solid ${item.r === 'REGULADA' ? 'fa-circle-check' : 'fa-clock-rotate-left'} mr-1"></i> ${this.escapeHtml(item.e)}
                     </span>
                   `}
@@ -8595,7 +8629,7 @@ Muchas gracias por su apoyo y comprensión.</textarea>
                 </p>
 
                 <div class="mt-3 flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-                  <span class="truncate max-w-[180px]" title="${this.escapeHtml(item.t)}"><i class="fa-solid fa-building-columns mr-1 text-slate-400"></i>${this.escapeHtml(item.t)}</span>
+                  <span class="truncate max-w-full" title="${this.escapeHtml(item.t)}"><i class="fa-solid fa-building-columns mr-1 text-slate-400"></i>${this.escapeHtml(item.t)}</span>
                   <span><i class="fa-solid fa-location-dot mr-1 text-slate-400"></i>${this.escapeHtml(item.d)}</span>
                 </div>
                 <div class="mt-2 flex flex-wrap items-center gap-1.5">
@@ -8605,21 +8639,21 @@ Muchas gracias por su apoyo y comprensión.</textarea>
                 </div>
               </div>
 
-              <div class="pt-3.5 mt-4 border-t border-slate-100 dark:border-obsidian-border flex items-center justify-between gap-1.5 text-xs">
-                <div class="flex items-center gap-1.5">
-                  <button type="button" onclick="PreviewApp.openExpediente('${item.f}')" class="px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-obsidian-elevated hover:border-legal-gold/50 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-obsidian-border font-medium text-[0.8125rem] transition-colors flex items-center gap-1" title="Ver Ficha Técnica Oficial SIPRES">
-                    <i class="fa-solid fa-file-shield text-[0.8125rem] text-slate-400"></i>
-                    <span>Ficha</span>
+              <div class="pt-3.5 mt-4 border-t border-slate-100 dark:border-obsidian-border flex flex-col gap-2 text-xs">
+                <div class="flex items-center gap-2">
+                  <button type="button" onclick="PreviewApp.openExpediente('${item.f}')" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-obsidian-elevated hover:border-legal-gold/50 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-obsidian-border font-medium text-[0.8125rem] transition-colors flex items-center justify-center gap-1 whitespace-nowrap" title="Ver Ficha Técnica Oficial SIPRES">
+                    <i class="fa-solid fa-file-shield text-[0.8125rem] text-slate-400 shrink-0"></i>
+                    <span class="truncate">Ficha</span>
                   </button>
-                  <button type="button" onclick="PreviewApp.toggleComparator('${item.f}')" class="px-2.5 py-1.5 rounded-lg border font-semibold text-[0.8125rem] transition-all flex items-center gap-1 ${isCompared ? 'bg-legal-gold/15 text-legal-gold border-legal-gold/50' : 'bg-slate-50 dark:bg-obsidian-elevated hover:border-legal-gold/50 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-obsidian-border'}" title="Agregar o quitar del Comparador de Instituciones">
-                    <i class="fa-solid ${isCompared ? 'fa-check' : 'fa-code-compare'} text-[0.8125rem]"></i>
-                    <span>${isCompared ? 'Comparando' : 'Comparar'}</span>
+                  <button type="button" onclick="PreviewApp.toggleComparator('${item.f}')" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border font-semibold text-[0.8125rem] transition-all flex items-center justify-center gap-1 whitespace-nowrap ${isCompared ? 'bg-legal-gold/15 text-legal-gold border-legal-gold/50' : 'bg-slate-50 dark:bg-obsidian-elevated hover:border-legal-gold/50 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-obsidian-border'}" title="Agregar o quitar del Comparador de Instituciones">
+                    <i class="fa-solid ${isCompared ? 'fa-check' : 'fa-code-compare'} text-[0.8125rem] shrink-0"></i>
+                    <span class="truncate">${isCompared ? 'Comparando' : 'Comparar'}</span>
                   </button>
                 </div>
 
-                <button type="button" onclick="PreviewApp.startQuejaByFolio('${item.f}')" class="px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-obsidian-elevated hover:bg-legal-gold dark:hover:bg-legal-gold text-white dark:text-slate-200 dark:hover:text-white border border-transparent dark:border-obsidian-border font-semibold text-[0.8125rem] transition-colors flex items-center gap-1.5 shrink-0">
+                <button type="button" onclick="PreviewApp.startQuejaByFolio('${item.f}')" class="w-full px-3 py-2 rounded-lg bg-slate-900 dark:bg-obsidian-elevated hover:bg-legal-gold dark:hover:bg-legal-gold text-white dark:text-slate-200 dark:hover:text-white border border-transparent dark:border-obsidian-border font-semibold text-[0.8125rem] transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap">
                   <span>Realizar Queja</span>
-                  <i class="fa-solid fa-arrow-right text-[0.8125rem]"></i>
+                  <i class="fa-solid fa-arrow-right text-[0.8125rem] shrink-0"></i>
                 </button>
               </div>
             </div>
