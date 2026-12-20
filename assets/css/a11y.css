@@ -124,7 +124,6 @@ html.high-contrast:not(.dark) a {
 }
 
 /* Contenedores y botones OSCUROS en Modo Día: fondo negro puro y texto blanco puro (21:1) */
-html.high-contrast:not(.dark) #institutional-alert-bar,
 html.high-contrast:not(.dark) .bg-legal-navy,
 html.high-contrast:not(.dark) .bg-slate-900,
 html.high-contrast:not(.dark) .bg-slate-800,
@@ -145,7 +144,6 @@ html.high-contrast:not(.dark) #btn-high-contrast {
   border-color: #000000 !important;
 }
 
-html.high-contrast:not(.dark) #institutional-alert-bar *,
 html.high-contrast:not(.dark) .bg-legal-navy *,
 html.high-contrast:not(.dark) .bg-slate-900 *,
 html.high-contrast:not(.dark) .bg-slate-800 *,
@@ -163,7 +161,6 @@ html.high-contrast:not(.dark) #btn-high-contrast * {
   color: #ffffff !important;
 }
 
-html.high-contrast:not(.dark) #institutional-alert-bar [class*="border-"],
 html.high-contrast:not(.dark) .from-slate-900 [class*="border-"],
 html.high-contrast:not(.dark) .bg-slate-900 [class*="border-"],
 html.high-contrast:not(.dark) .bg-slate-800 [class*="border-"] {
@@ -174,8 +171,6 @@ html.high-contrast:not(.dark) .bg-slate-800 [class*="border-"] {
 html.high-contrast:not(.dark) .from-slate-900 [class*="bg-white/"],
 html.high-contrast:not(.dark) .from-slate-900 [class*="bg-legal-gold/"],
 html.high-contrast:not(.dark) .from-slate-900 .bg-\[\#091428\],
-html.high-contrast:not(.dark) #institutional-alert-bar [class*="bg-white/"],
-html.high-contrast:not(.dark) #institutional-alert-bar [class*="bg-legal-gold/"],
 html.high-contrast:not(.dark) .bg-slate-900 [class*="bg-white/"],
 html.high-contrast:not(.dark) .bg-slate-900 [class*="bg-legal-gold/"],
 html.high-contrast:not(.dark) .bg-slate-800 [class*="bg-white/"] {
@@ -184,13 +179,11 @@ html.high-contrast:not(.dark) .bg-slate-800 [class*="bg-white/"] {
   border-color: #ffffff !important;
 }
 
-html.high-contrast:not(.dark) #institutional-alert-bar [class*="bg-legal-gold/"] *,
 html.high-contrast:not(.dark) .from-slate-900 [class*="bg-legal-gold/"] * {
   color: #ffffff !important;
 }
 
-html.high-contrast:not(.dark) .from-slate-900 a,
-html.high-contrast:not(.dark) #institutional-alert-bar a {
+html.high-contrast:not(.dark) .from-slate-900 a {
   color: #fde047 !important;
 }
 

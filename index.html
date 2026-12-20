@@ -390,38 +390,50 @@
       0%, 80%, 100% { opacity: 0.2; transform: scale(0.8); }
       40% { opacity: 1; transform: scale(1.1); }
     }
+
+    /* Topbar responsiva: evita superposiciones y desbordes en cualquier ancho, zoom o escala A+ */
+    .topbar-prefix,
+    .topbar-search-long,
+    .topbar-search-short,
+    .topbar-contrast-label-short,
+    .topbar-contrast-label-full {
+      display: none;
+    }
+    @media (min-width: 640px) {
+      .topbar-search-short { display: inline; }
+    }
+    @media (min-width: 1440px) {
+      .topbar-search-short { display: none; }
+      .topbar-search-long { display: inline; }
+    }
+    @media (min-width: 1600px) {
+      .topbar-prefix { display: inline-flex; }
+    }
+    html.text-scale-lg .topbar-prefix { display: none; }
+    @media (min-width: 1760px) {
+      html.text-scale-lg .topbar-prefix { display: inline-flex; }
+    }
+    @media (min-width: 640px) and (max-width: 1279px) {
+      .topbar-contrast-label-short { display: inline; }
+    }
+    @media (min-width: 1280px) {
+      .topbar-contrast-label-full { display: inline; }
+    }
+    html.text-scale-lg .topbar-contrast-label-full { display: none; }
+    html.text-scale-lg .topbar-contrast-label-short { display: inline; }
+    @media (max-width: 639px) {
+      html.text-scale-lg .topbar-contrast-label-short { display: none; }
+    }
+    @media (max-width: 1365px) {
+      html.text-scale-lg .topbar-panic-label { display: none; }
+    }
   </style>
 </head>
 <body class="h-full bg-slate-50 dark:bg-obsidian-base text-slate-900 dark:text-slate-100 font-sans antialiased flex flex-col overflow-hidden">
   <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[120] focus:px-4 focus:py-2 focus:rounded-lg focus:bg-slate-900 focus:text-white focus:font-bold focus:shadow-lg">Saltar al contenido principal</a>
 
   <!-- =========================================================================
-       1. BANNER INSTITUCIONAL DISMISSIBLE (REEMPLAZO ELEGANTE DE MARQUESINA)
-       ========================================================================= -->
-  <aside id="institutional-alert-bar" class="bg-legal-navy text-slate-200 text-xs py-2 px-4 border-b border-slate-800 flex items-center justify-between shrink-0 z-50">
-    <div class="max-w-7xl mx-auto w-full flex items-center justify-between gap-3">
-      <div class="flex items-center space-x-2.5 overflow-hidden">
-        <span class="inline-flex items-center px-2 py-0.5 rounded text-[0.8125rem] font-semibold bg-legal-gold/20 text-amber-300 border border-legal-gold/30 uppercase tracking-widest shrink-0">
-          <i class="fa-solid fa-scale-balanced mr-1.5 text-legal-gold"></i> Radar CONDUSEF 2026
-        </span>
-        <span id="alert-banner-text" onclick="PreviewApp.openCurrentAlertTarget()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();PreviewApp.openCurrentAlertTarget();}" role="button" tabindex="0" title="Clic para abrir la herramienta relacionada" class="text-xs text-slate-300 hover:text-white truncate cursor-pointer transition-opacity duration-200">
-          <strong>Alerta Oficial:</strong> Detección de gestores no autorizados en WhatsApp solicitando anticipos. Recuerda: <em>ninguna entidad regulada cobra por autorizar créditos</em> (Art. 386 CPF).
-        </span>
-      </div>
-      <div class="flex items-center space-x-2 shrink-0">
-        <span id="alert-banner-counter" class="hidden sm:inline font-mono text-[0.8125rem] text-slate-400">1/3</span>
-        <button onclick="PreviewApp.rotateAlert()" class="text-slate-400 hover:text-white text-xs px-2 py-0.5 rounded hover:bg-slate-800 transition-colors" title="Siguiente aviso" type="button" aria-label="Siguiente aviso">
-          <i class="fa-solid fa-chevron-right"></i>
-        </button>
-        <button onclick="PreviewApp.dismissAlertBar()" class="text-slate-400 hover:text-white text-xs p-1 transition-colors" title="Cerrar aviso durante esta sesión" type="button" aria-label="Cerrar aviso">
-          <i class="fa-solid fa-xmark"></i>
-        </button>
-      </div>
-    </div>
-  </aside>
-
-  <!-- =========================================================================
-       2. CONTENEDOR PRINCIPAL: SIDEBAR HÍBRIDO (DRAWER MÓVIL / FIJO PC) + ÁREA DE TRABAJO
+       1. CONTENEDOR PRINCIPAL: SIDEBAR HÍBRIDO (DRAWER MÓVIL / FIJO PC) + ÁREA DE TRABAJO
        ========================================================================= -->
   <div class="flex-1 flex overflow-hidden relative">
 
@@ -603,6 +615,13 @@
             <span class="text-slate-500 dark:text-slate-400 font-medium">Motor PDF:</span>
             <span class="font-mono text-slate-700 dark:text-slate-300">Vectorial</span>
           </div>
+          <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-100 dark:border-obsidian-border">
+            <span id="pwa-offline-badge" class="inline-flex items-center font-semibold text-legal-emerald whitespace-nowrap" title="Sistema autónomo 100% offline (PWA con motor local)">
+              <span class="w-1.5 h-1.5 rounded-full bg-legal-emerald mr-1.5 animate-pulse"></span>
+              <span>PWA Local</span>
+            </span>
+            <span class="inline-flex items-center px-1.5 py-0.5 rounded-full font-mono text-[0.8125rem] bg-emerald-500/10 text-legal-emerald border border-emerald-500/20 whitespace-nowrap" title="Maqueta de Validación">Validación</span>
+          </div>
           <div class="pt-1.5 border-t border-slate-100 dark:border-obsidian-border">
             <button type="button" onclick="PreviewApp.openSafeHarborModal()" class="w-full py-1 px-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-obsidian-border text-[0.8125rem] font-semibold text-slate-600 dark:text-slate-300 hover:text-legal-gold flex items-center justify-center gap-1.5 transition-colors">
               <i class="fa-solid fa-scale-balanced text-legal-gold"></i>
@@ -627,74 +646,66 @@
     <!-- ÁREA DE CONTENIDO PRINCIPAL -->
     <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
       
-      <!-- TOPBAR PEGADOSA Y TRANSLÚCIDA (DEPURADA PARA MÓVIL Y TABLETA) -->
-      <header class="h-14 sm:h-16 bg-white/85 dark:bg-obsidian-surface/85 backdrop-blur-md border-b border-slate-200 dark:border-obsidian-border px-3 sm:px-6 flex items-center justify-between gap-2 shrink-0 z-30">
+      <!-- TOPBAR PEGADOSA Y TRANSLÚCIDA (DEPURADA PARA MÓVIL, TABLETA Y ESCALA A+) -->
+      <header class="h-14 sm:h-16 bg-white/85 dark:bg-obsidian-surface/85 backdrop-blur-md border-b border-slate-200 dark:border-obsidian-border px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-3 shrink-0 z-30 overflow-hidden">
         
         <!-- Botón Hamburguesa (Móvil / Tableta) + Breadcrumb Dinámico -->
-        <div class="flex items-center gap-2 sm:gap-2.5 min-w-0">
+        <div class="flex items-center gap-2 sm:gap-2.5 flex-1 min-w-0 overflow-hidden">
           <button type="button" onclick="PreviewApp.toggleMobileSidebar()" class="lg:hidden w-10 h-10 -ml-1 rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-obsidian-elevated flex items-center justify-center shrink-0 transition-colors" title="Abrir menú de navegación" aria-label="Abrir menú de navegación">
             <i class="fa-solid fa-bars text-base"></i>
           </button>
-          <div class="flex items-center space-x-2 text-xs min-w-0">
-            <span class="hidden sm:inline text-slate-400 dark:text-slate-500 shrink-0">Plataforma Cívica</span>
-            <i class="hidden sm:inline fa-solid fa-chevron-right text-[0.8125rem] text-slate-300 dark:text-slate-600 shrink-0"></i>
-            <span id="breadcrumb-current-tab" class="font-semibold text-slate-800 dark:text-white truncate">Quiénes Somos, Visión y Problemática</span>
+          <div class="flex items-center gap-2 text-xs flex-1 min-w-0 overflow-hidden">
+            <span class="topbar-prefix items-center gap-2 text-slate-400 dark:text-slate-500 shrink-0 whitespace-nowrap">
+              <span>Plataforma Cívica</span>
+              <i class="fa-solid fa-chevron-right text-[0.8125rem] text-slate-300 dark:text-slate-600"></i>
+            </span>
+            <span id="breadcrumb-current-tab" class="font-semibold text-slate-800 dark:text-white truncate min-w-0">Quiénes Somos, Visión y Problemática</span>
           </div>
         </div>
 
-        <!-- Acciones del Header: Buscador Global, Comparador, Aviso Legal y Modo Oscuro -->
-        <div class="flex items-center space-x-1.5 sm:space-x-2.5 shrink-0">
+        <!-- Acciones del Header: Buscador Global, Comparador, Accesibilidad, Tema y Salida Rápida -->
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
           
           <!-- Buscador Global Estilo Command Palette (Ctrl + K) -->
-          <button onclick="PreviewApp.openSearchModal()" class="flex items-center space-x-2 px-2.5 sm:px-3 py-2 sm:py-1.5 rounded-xl sm:rounded-lg bg-slate-100 dark:bg-obsidian-elevated hover:bg-slate-200 dark:hover:bg-obsidian-border border border-slate-200 dark:border-obsidian-border text-xs text-slate-500 dark:text-slate-400 transition-colors" title="Búsqueda Global (Ctrl + K)" type="button">
-            <i class="fa-solid fa-magnifying-glass text-xs"></i>
-            <span class="hidden md:inline">Buscar institución, sector o folio...</span>
-            <span class="hidden sm:inline md:hidden">Buscar...</span>
+          <button onclick="PreviewApp.openSearchModal()" class="flex items-center gap-2 px-2.5 sm:px-3 py-2 sm:py-1.5 rounded-xl sm:rounded-lg bg-slate-100 dark:bg-obsidian-elevated hover:bg-slate-200 dark:hover:bg-obsidian-border border border-slate-200 dark:border-obsidian-border text-xs text-slate-500 dark:text-slate-400 transition-colors whitespace-nowrap shrink-0" title="Búsqueda Global: institución, sector o folio (Ctrl + K)" aria-label="Buscar institución, sector o folio (Ctrl + K)" type="button">
+            <i class="fa-solid fa-magnifying-glass text-xs shrink-0"></i>
+            <span class="topbar-search-long">Buscar institución…</span>
+            <span class="topbar-search-short">Buscar…</span>
             <kbd class="hidden xl:inline-block font-mono text-[0.8125rem] bg-white dark:bg-obsidian-surface px-1.5 py-0.5 rounded border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300">Ctrl K</kbd>
           </button>
 
           <!-- Botón de Comparador (Visible en tablet/PC; en móvil dentro del Drawer) -->
-          <button id="topbar-compare-btn" onclick="PreviewApp.openComparatorModal()" class="hidden md:flex relative px-2.5 py-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-obsidian-elevated border border-slate-200 dark:border-obsidian-border transition-colors items-center gap-1.5 text-xs font-medium" title="Selecciona hasta 3 instituciones en SIPRES para compararlas lado a lado" type="button">
-            <i class="fa-solid fa-code-compare text-xs text-legal-gold"></i>
+          <button id="topbar-compare-btn" onclick="PreviewApp.openComparatorModal()" class="hidden md:flex relative px-2.5 py-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-obsidian-elevated border border-slate-200 dark:border-obsidian-border transition-colors items-center gap-1.5 text-xs font-medium whitespace-nowrap shrink-0" title="Selecciona hasta 3 instituciones en SIPRES para compararlas lado a lado" aria-label="Comparar instituciones SIPRES" type="button">
+            <i class="fa-solid fa-code-compare text-xs text-legal-gold shrink-0"></i>
             <span class="hidden xl:inline">Comparar</span>
             <span id="compare-badge" class="hidden -top-1.5 -right-1.5 absolute bg-legal-gold text-white font-mono text-[0.8125rem] w-4 h-4 rounded-full flex items-center justify-center font-bold shadow">0</span>
           </button>
 
           <!-- Selector de Tamaño de Tipografía Accesible (Visible en PC; en móvil dentro del Drawer) -->
-          <div class="hidden lg:flex items-center rounded-lg border border-slate-200 dark:border-obsidian-border bg-slate-100/80 dark:bg-obsidian-elevated/80 p-0.5 text-xs select-none" title="Ajuste de tamaño de lectura accesible (Atajos: Alt + / Alt -)">
+          <div class="hidden lg:flex items-center rounded-lg border border-slate-200 dark:border-obsidian-border bg-slate-100/80 dark:bg-obsidian-elevated/80 p-0.5 text-xs select-none shrink-0" title="Ajuste de tamaño de lectura accesible (Atajos: Alt + / Alt -)">
             <button type="button" onclick="PreviewApp.setFontSize('sm')" id="font-btn-sm" class="px-1.5 py-0.5 rounded text-[0.8125rem] font-bold text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors" title="Texto Compacto (14.5px) • Alt -">A-</button>
             <button type="button" onclick="PreviewApp.setFontSize('md')" id="font-btn-md" class="px-1.5 py-0.5 rounded text-xs font-bold text-legal-gold bg-legal-gold/10 border border-legal-gold/40 shadow-xs transition-colors" title="Texto Estándar (16px)">A</button>
             <button type="button" onclick="PreviewApp.setFontSize('lg')" id="font-btn-lg" class="px-1.5 py-0.5 rounded text-sm font-bold text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors" title="Texto Grande (18.5px) • Alt +">A+</button>
           </div>
 
           <!-- P9: Botón Modo Alto Contraste (AAA) -->
-          <button type="button" id="btn-high-contrast" onclick="PreviewApp.toggleHighContrast()" aria-pressed="false" class="px-2.5 py-1.5 rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-obsidian-elevated border border-slate-200 dark:border-obsidian-border flex items-center gap-1.5 text-xs font-bold transition-colors" title="Activar / desactivar Modo Alto Contraste WCAG AAA">
-            <i class="fa-solid fa-circle-half-stroke text-xs text-legal-gold"></i>
-            <span class="hidden sm:inline">Contraste AAA</span>
+          <button type="button" id="btn-high-contrast" onclick="PreviewApp.toggleHighContrast()" aria-pressed="false" class="px-2.5 py-1.5 rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-obsidian-elevated border border-slate-200 dark:border-obsidian-border flex items-center gap-1.5 text-xs font-bold transition-colors whitespace-nowrap shrink-0" title="Activar / desactivar Modo Alto Contraste WCAG AAA" aria-label="Activar o desactivar Modo Alto Contraste WCAG AAA">
+            <i class="fa-solid fa-circle-half-stroke text-xs text-legal-gold shrink-0"></i>
+            <span class="topbar-contrast-label-full">Contraste AAA</span>
+            <span class="topbar-contrast-label-short">AAA</span>
           </button>
 
           <!-- Toggle de Modo Oscuro Obsidian & Gold -->
-          <button onclick="PreviewApp.toggleTheme()" class="w-9 h-9 sm:w-auto sm:h-auto sm:p-2 rounded-xl sm:rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-obsidian-elevated border border-slate-200 dark:border-obsidian-border flex items-center justify-center transition-colors" title="Alternar Modo Oscuro (Obsidian & Gold) / Modo Claro" type="button" aria-label="Alternar Modo Oscuro (Obsidian &amp; Gold) / Modo Claro">
+          <button onclick="PreviewApp.toggleTheme()" class="w-9 h-9 sm:w-auto sm:h-auto sm:p-2 rounded-xl sm:rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-obsidian-elevated border border-slate-200 dark:border-obsidian-border flex items-center justify-center transition-colors shrink-0" title="Alternar Modo Oscuro (Obsidian & Gold) / Modo Claro" type="button" aria-label="Alternar Modo Oscuro (Obsidian &amp; Gold) / Modo Claro">
             <i id="theme-toggle-icon" class="fa-solid fa-moon text-xs"></i>
           </button>
 
           <!-- Botón de Salida Rápida / Borrar Todo (Protección de la Víctima) -->
-          <button onclick="PreviewApp.triggerPanicExit()" class="px-2.5 py-2 sm:py-1.5 rounded-xl sm:rounded-lg text-rose-600 dark:text-rose-400 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 transition-all flex items-center gap-1.5 text-xs font-bold whitespace-nowrap" title="Borra borradores y sesión actual y redirige a Wikipedia. Atajo: Esc ×3" type="button">
-            <i class="fa-solid fa-person-running text-xs"></i>
-            <span class="hidden xl:inline">Salida Rápida / Borrar Todo</span>
+          <button onclick="PreviewApp.triggerPanicExit()" class="px-2.5 py-2 sm:py-1.5 rounded-xl sm:rounded-lg text-rose-600 dark:text-rose-400 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 transition-all flex items-center gap-1.5 text-xs font-bold whitespace-nowrap shrink-0" title="Salida Rápida / Borrar Todo: borra borradores y sesión actual y redirige a Wikipedia. Atajo: Esc ×3" aria-label="Salida Rápida / Borrar Todo (Atajo: Esc tres veces)" type="button">
+            <i class="fa-solid fa-person-running text-xs shrink-0"></i>
+            <span class="topbar-panic-label hidden xl:inline">Salida rápida</span>
             <span class="font-mono text-[0.8125rem] bg-rose-500/20 px-1 py-0.2 rounded text-rose-700 dark:text-rose-300 hidden md:inline">Esc×3</span>
           </button>
-
-          <!-- Indicador PWA Offline (100% Funcional sin Internet) -->
-          <div id="pwa-offline-badge" class="hidden 2xl:inline-flex items-center px-2 py-1 rounded-full text-[0.8125rem] font-semibold bg-emerald-500/10 text-legal-emerald border border-emerald-500/20" title="Sistema Autónomo 100% Offline (PWA con Motor Local)">
-            <span class="w-1.5 h-1.5 rounded-full bg-legal-emerald mr-1.5 animate-pulse"></span>
-            <span>PWA Local</span>
-          </div>
-
-          <!-- Sello de Modo Demostración -->
-          <span class="hidden 2xl:inline-flex items-center px-2.5 py-1 rounded-full text-[0.8125rem] font-semibold bg-emerald-500/10 text-legal-emerald border border-emerald-500/20">
-            <span class="w-1.5 h-1.5 rounded-full bg-legal-emerald mr-1.5 animate-pulse"></span> Maqueta de Validación
-          </span>
 
         </div>
 
@@ -6153,13 +6164,6 @@ Muchas gracias por su apoyo y comprensión.</textarea>
       chatCaseState: window.EscudoBotEngine ? window.EscudoBotEngine.loadCaseState() : null,
       seniorMode: localStorage.getItem('escudo_bot_senior_mode') === '1',
       lastCopilotoDraft: null,
-      alerts: [
-        "<strong>Alerta Oficial:</strong> Detección de gestores no autorizados en WhatsApp solicitando anticipos. Recuerda: <em>ninguna entidad regulada cobra por autorizar créditos</em> (Art. 386 CPF).",
-        "<strong>Radar SIPRES:</strong> 409 instituciones financieras verificadas en el directorio oficial CONDUSEF 2026.",
-        "<strong>Seguridad Cívica:</strong> Si fuiste víctima de cobranza abusiva, genera tu reclamación jurídica con folio oficial en el módulo de Quejas."
-      ],
-      alertTargets: ['forense', 'directorio', 'quejas'],
-      alertIndex: 0,
 
       init() {
         this.buildCatalogIndexes();
@@ -6189,7 +6193,6 @@ Muchas gracias por su apoyo y comprensión.</textarea>
         this.initChatbotUi();
         this.initChatbotDragAndPaste();
         this.initCalendarModule();
-        this.initAlertBar();
         this.updateDynamicSidebarCounts();
         this.initSidebarPreferences();
         this.updateTermsStatusIndicator();
@@ -7799,10 +7802,13 @@ Muchas gracias por su apoyo y comprensión.</textarea>
         const badge = document.getElementById('pwa-offline-badge');
         const updateNetBadge = () => {
           if (!badge) return;
-          badge.classList.remove('hidden');
+          const online = navigator.onLine;
+          badge.setAttribute('title', online
+            ? 'Sistema autónomo 100% offline (PWA con motor local)'
+            : 'Sin conexión: operando en modo offline local');
           const txtSpan = badge.querySelector('span:last-child');
           if (txtSpan) {
-            txtSpan.innerText = navigator.onLine ? 'PWA Local (Offline Ready)' : 'Modo Offline Activo';
+            txtSpan.innerText = online ? 'PWA Local' : 'Modo Offline';
           }
         };
         updateNetBadge();
@@ -8386,43 +8392,6 @@ Muchas gracias por su apoyo y comprensión.</textarea>
             if (iconEl) iconEl.classList.remove('text-legal-gold');
           }
         });
-      },
-
-      initAlertBar() {
-        try {
-          if (sessionStorage.getItem('escudo_alert_bar_dismissed') === '1') {
-            const bar = document.getElementById('institutional-alert-bar');
-            if (bar) bar.style.display = 'none';
-            return;
-          }
-        } catch (e) {}
-        const counter = document.getElementById('alert-banner-counter');
-        if (counter) counter.innerText = `${this.alertIndex + 1}/${this.alerts.length}`;
-      },
-
-      dismissAlertBar() {
-        const bar = document.getElementById('institutional-alert-bar');
-        if (bar) bar.style.display = 'none';
-        try { sessionStorage.setItem('escudo_alert_bar_dismissed', '1'); } catch (e) {}
-      },
-
-      openCurrentAlertTarget() {
-        const target = (this.alertTargets && this.alertTargets[this.alertIndex]) || 'forense';
-        this.switchTab(target);
-      },
-
-      rotateAlert() {
-        const el = document.getElementById('alert-banner-text');
-        const counter = document.getElementById('alert-banner-counter');
-        this.alertIndex = (this.alertIndex + 1) % this.alerts.length;
-        if (el) {
-          el.classList.add('opacity-0');
-          setTimeout(() => {
-            el.innerHTML = this.alerts[this.alertIndex];
-            el.classList.remove('opacity-0');
-          }, 140);
-        }
-        if (counter) counter.innerText = `${this.alertIndex + 1}/${this.alerts.length}`;
       },
 
       switchTab(tabId) {
