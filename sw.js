@@ -1,5 +1,5 @@
 // Service Worker - Escudo Financiero Pro (PWA 100% Offline Support)
-const CACHE_NAME = 'escudo-pro-v18-studio';
+const CACHE_NAME = 'escudo-pro-v19-studio';
 const ASSETS = [
   './',
   './index.html',

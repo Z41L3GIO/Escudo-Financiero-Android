@@ -672,24 +672,6 @@
         width: 100%;
       }
     }
-
-    /* Generador de Quejas: evita el hueco vacío bajo pasos cortos manteniendo la vista previa compacta y fija en escritorio */
-    @media (min-width: 1024px) {
-      #queja-pane-preview {
-        position: sticky;
-        top: 0.25rem;
-        max-height: calc(100vh - 6.5rem);
-        overflow-y: auto;
-        padding-right: 0.25rem;
-        overscroll-behavior: contain;
-      }
-    }
-    /* Asegura que las etiquetas y placeholders del Paso 1 no se corten en escritorios intermedios */
-    @media (min-width: 1280px) {
-      #wizard-step-1 .step1-fields-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-    }
   </style>
 </head>
 <body class="h-full bg-slate-50 dark:bg-obsidian-base text-slate-900 dark:text-slate-100 font-sans antialiased flex flex-col overflow-hidden">
@@ -1459,23 +1441,24 @@
             </div>
           </div>
 
-          <!-- INTERRUPTOR MÓVIL / TABLETA: EDITAR FORMULARIO VS VISTA PREVIA PDF -->
-          <div class="lg:hidden grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-200/80 dark:bg-obsidian-elevated border border-slate-200 dark:border-obsidian-border">
-            <button type="button" id="queja-mobile-tab-form" onclick="PreviewApp.setQuejaMobilePane('form')" class="py-2 px-3 rounded-lg text-xs font-bold bg-white dark:bg-obsidian-surface text-slate-900 dark:text-white shadow-sm flex items-center justify-center gap-2 transition-all">
+          <!-- INTERRUPTOR UNIFICADO (PC, TABLET Y MÓVIL): EDITAR FORMULARIO VS VISTA PREVIA PDF -->
+          <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-200/80 dark:bg-obsidian-elevated border border-slate-200 dark:border-obsidian-border" role="group" aria-label="Cambiar entre edición del formulario y vista previa del documento PDF">
+            <button type="button" id="queja-mobile-tab-form" onclick="PreviewApp.setQuejaMobilePane('form')" aria-pressed="true" class="py-2.5 px-3 rounded-lg text-xs font-bold bg-white dark:bg-obsidian-surface text-slate-900 dark:text-white shadow-sm flex items-center justify-center gap-2 transition-all">
               <i class="fa-solid fa-pen-to-square text-legal-gold"></i>
               <span>Editar Formulario</span>
             </button>
-            <button type="button" id="queja-mobile-tab-preview" onclick="PreviewApp.setQuejaMobilePane('preview')" class="py-2 px-3 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 flex items-center justify-center gap-2 transition-all">
+            <button type="button" id="queja-mobile-tab-preview" onclick="PreviewApp.setQuejaMobilePane('preview')" aria-pressed="false" class="py-2.5 px-3 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 flex items-center justify-center gap-2 transition-all">
               <i class="fa-solid fa-file-pdf text-legal-emerald"></i>
               <span>Vista Previa PDF</span>
+              <span id="queja-tab-score-badge" class="hidden sm:inline-flex items-center font-mono text-[0.8125rem] font-bold px-1.5 py-0.5 rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">0/100</span>
             </button>
           </div>
 
-          <!-- DISPOSICIÓN SIDE-BY-SIDE: FORMULARIO WIZARD (7 COLS) + PREVIEW OFICIAL (5 COLS) -->
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <!-- DISPOSICIÓN EN PESTAÑA ÚNICA A ANCHO COMPLETO: FORMULARIO WIZARD O VISTA PREVIA OFICIAL -->
+          <div class="w-full">
             
-            <!-- Columna Izquierda: Formulario Guiado por Pasos -->
-            <div id="queja-pane-form" class="lg:col-span-7 bg-white dark:bg-obsidian-surface p-4 sm:p-6 rounded-2xl border border-slate-200 dark:border-obsidian-border space-y-5 shadow-sm">
+            <!-- Panel 1: Formulario Guiado por Pasos -->
+            <div id="queja-pane-form" class="w-full bg-white dark:bg-obsidian-surface p-4 sm:p-6 rounded-2xl border border-slate-200 dark:border-obsidian-border space-y-5 shadow-sm">
               
               <!-- PASO 1: GENERALES DEL PROMOVENTE Y SEDE UAU (TODOS LOS RECUADROS ORIGINALES) -->
               <div id="wizard-step-1" class="wizard-step-content space-y-6">
@@ -2141,8 +2124,8 @@
 
             </div>
 
-            <!-- Columna Derecha: Previsualización en Tiempo Real del Documento Legal -->
-            <div id="queja-pane-preview" class="hidden lg:block lg:col-span-5 space-y-4">
+            <!-- Panel 2: Previsualización en Tiempo Real del Documento Legal -->
+            <div id="queja-pane-preview" class="hidden w-full max-w-4xl mx-auto space-y-4">
               
               <!-- TARJETA: ESCUDO SCORE (ÍNDICE DE SOLIDEZ PROBATORIA) & DIAGNÓSTICO INTELIGENTE -->
               <div class="bg-white dark:bg-obsidian-surface p-4 rounded-xl border border-slate-200 dark:border-obsidian-border shadow-sm space-y-3 font-sans">
@@ -8602,14 +8585,24 @@ Muchas gracias por su apoyo y comprensión.</textarea>
 
         const showPreview = pane === 'preview';
         formPane.classList.toggle('hidden', showPreview);
-        formPane.classList.toggle('lg:block', true);
         previewPane.classList.toggle('hidden', !showPreview);
-        previewPane.classList.toggle('lg:block', true);
 
-        const activeCls = 'py-2 px-3 rounded-lg text-xs font-bold bg-white dark:bg-obsidian-surface text-slate-900 dark:text-white shadow-sm flex items-center justify-center gap-2 transition-all';
-        const inactiveCls = 'py-2 px-3 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 flex items-center justify-center gap-2 transition-all';
-        if (btnForm) btnForm.className = showPreview ? inactiveCls : activeCls;
-        if (btnPreview) btnPreview.className = showPreview ? activeCls : inactiveCls;
+        const activeCls = 'py-2.5 px-3 rounded-lg text-xs font-bold bg-white dark:bg-obsidian-surface text-slate-900 dark:text-white shadow-sm flex items-center justify-center gap-2 transition-all';
+        const inactiveCls = 'py-2.5 px-3 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white flex items-center justify-center gap-2 transition-all';
+        if (btnForm) {
+          btnForm.className = showPreview ? inactiveCls : activeCls;
+          btnForm.setAttribute('aria-pressed', showPreview ? 'false' : 'true');
+        }
+        if (btnPreview) {
+          btnPreview.className = showPreview ? activeCls : inactiveCls;
+          btnPreview.setAttribute('aria-pressed', showPreview ? 'true' : 'false');
+        }
+        if (!showPreview) {
+          const step5 = document.getElementById('wizard-step-5');
+          if (step5 && !step5.classList.contains('hidden')) {
+            setTimeout(() => this.resizeSignatureCanvas(), 30);
+          }
+        }
       },
 
       updateMobileBottomNavStyles() {
@@ -11003,6 +10996,7 @@ Muchas gracias por su apoyo y comprensión.</textarea>
       },
 
       setWizardStep(stepNum) {
+        this.setQuejaMobilePane('form');
         document.querySelectorAll('.wizard-step-content').forEach(el => el.classList.add('hidden'));
         const activeStepEl = document.getElementById(`wizard-step-${stepNum}`);
         if (activeStepEl) activeStepEl.classList.remove('hidden');
@@ -11382,6 +11376,18 @@ Muchas gracias por su apoyo y comprensión.</textarea>
 
         if (numEl) numEl.innerText = score;
         if (barEl) barEl.style.width = `${score}%`;
+
+        const tabScoreBadge = document.getElementById('queja-tab-score-badge');
+        if (tabScoreBadge) {
+          tabScoreBadge.innerText = `${score}/100`;
+          if (score >= 80) {
+            tabScoreBadge.className = 'hidden sm:inline-flex items-center font-mono text-[0.8125rem] font-bold px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-legal-emerald border border-emerald-500/25';
+          } else if (score >= 40) {
+            tabScoreBadge.className = 'hidden sm:inline-flex items-center font-mono text-[0.8125rem] font-bold px-1.5 py-0.5 rounded-full bg-amber-500/15 text-legal-gold border border-amber-500/25';
+          } else {
+            tabScoreBadge.className = 'hidden sm:inline-flex items-center font-mono text-[0.8125rem] font-bold px-1.5 py-0.5 rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20';
+          }
+        }
 
         if (badgeEl) {
           if (score >= 80) {
