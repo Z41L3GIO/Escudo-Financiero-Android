@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Escudo Financiero Pro</string>
+    <string name="app_subtitle">Defensa Cívica y Auditoría Financiera (100% Offline)</string>
+    <string name="nav_home">Inicio</string>
+    <string name="nav_sipres">SIPRES</string>
+    <string name="nav_radar">Radar</string>
+    <string name="nav_auditor">Auditor</string>
+    <string name="nav_escritos">Escritos</string>
+    <string name="disclaimer_short">Software cívico independiente. Sin afiliación oficial con CONDUSEF, CNBV ni autoridades gubernamentales. No constituye asesoría legal formal.</string>
+    <string name="cd_toggle_theme">Cambiar tema claro u oscuro</string>
+    <string name="cd_panic_wipe">Borrado de emergencia de datos locales</string>
+    <string name="cd_open_legal">Ver deslinde legal y privacidad</string>
+    <string name="cd_clear_search">Limpiar búsqueda</string>
+    <string name="cd_close_dialog">Cerrar ventana</string>
+    <string name="cd_share_pdf">Compartir documento PDF</string>
+</resources>
