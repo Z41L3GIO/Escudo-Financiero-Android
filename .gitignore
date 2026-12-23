@@ -3,3 +3,17 @@ Thumbs.db
 *.log
 *.bak
 node_modules/
+
+# Android / Gradle build outputs & local caches
+.gradle/
+build/
+app/build/
+captures/
+local.properties
+*.iml
+.idea/
+.cxx/
+*.apk
+*.aab
+*.ap_
+*.dex
