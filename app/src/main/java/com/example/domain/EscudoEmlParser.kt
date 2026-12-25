@@ -169,17 +169,75 @@ object EscudoEmlParser {
         EmlBrand("telcel", "Telcel", "suscripcion_streaming_falsa", Regex("\\btelcel\\b"), listOf("telcel.com"))
     )
 
+    private val COMBINING_MARKS_RE = Regex("[\\u0300-\\u036f]+")
+    private val WS_RE = Regex("\\s+")
+    private val IPV4_RE = Regex("^\\d{1,3}(?:\\.\\d{1,3}){3}$")
+    private val HAS_SCHEME_RE = Regex("^[a-z][a-z0-9+.\\-]*://", RegexOption.IGNORE_CASE)
+    private val FALLBACK_HOST_RE = Regex("^(?:[a-z][a-z0-9+.\\-]*://)?([^/?#:]+)", RegexOption.IGNORE_CASE)
+    private val NON_BASE64_RE = Regex("[^A-Za-z0-9+/=]")
+    private val QP_SOFT_BREAK_RE = Regex("=\\r?\\n")
+    private val HEX_PAIR_RE = Regex("^[0-9a-fA-F]{2}$")
+    private val RFC2047_GAP_RE = Regex("(\\?=)\\s+(=\\?)")
+    private val RFC2047_WORD_RE = Regex("=\\?([^?]+)\\?([bBqQ])\\?([^?]*)\\?=")
+    private val HTML_NBSP_RE = Regex("&nbsp;", RegexOption.IGNORE_CASE)
+    private val HTML_AMP_RE = Regex("&amp;", RegexOption.IGNORE_CASE)
+    private val HTML_LT_RE = Regex("&lt;", RegexOption.IGNORE_CASE)
+    private val HTML_GT_RE = Regex("&gt;", RegexOption.IGNORE_CASE)
+    private val HTML_QUOT_RE = Regex("&quot;", RegexOption.IGNORE_CASE)
+    private val HTML_APOS_RE = Regex("&#39;|&apos;", RegexOption.IGNORE_CASE)
+    private val HTML_DEC_ENTITY_RE = Regex("&#(\\d+);")
+    private val HTML_HEX_ENTITY_RE = Regex("&#x([0-9a-f]+);", RegexOption.IGNORE_CASE)
+    private val HTML_STYLE_RE = Regex("<style[\\s\\S]*?</style>", RegexOption.IGNORE_CASE)
+    private val HTML_SCRIPT_RE = Regex("<script[\\s\\S]*?</script>", RegexOption.IGNORE_CASE)
+    private val HTML_COMMENT_RE = Regex("<!--[\\s\\S]*?-->")
+    private val HTML_BLOCK_TAG_RE = Regex("<\\s*(?:br|/p|/div|/tr|/li|/h[1-6])\\s*/?>", RegexOption.IGNORE_CASE)
+    private val HTML_TAG_RE = Regex("<[^>]+>")
+    private val HORIZ_WS_RE = Regex("[ \\t]+")
+    private val MULTI_NEWLINE_RE = Regex("\\n\\s*\\n+")
+    private val CRLF_OR_LF_RE = Regex("\\r?\\n")
+    private val ANGLE_ADDR_RE = Regex("^(.*?)<\\s*([^>\\s]+@[^>\\s]+)\\s*>")
+    private val BARE_EMAIL_RE = Regex("([a-zA-Z0-9._%+\\-]+@[a-zA-Z0-9.\\-]+\\.[a-zA-Z]{2,})")
+    private val STRIP_ANGLE_QUOTES_RE = Regex("[<>\"]")
+    private val ANCHOR_RE = Regex("<a\\b[^>]*\\bhref\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s>]+))[^>]*>([\\s\\S]*?)</a>", RegexOption.IGNORE_CASE)
+    private val VIS_DOMAIN_RE = Regex("(?:https?://|www\\.)?[a-z0-9][a-z0-9\\-]*(?:\\.[a-z0-9\\-]+)+", RegexOption.IGNORE_CASE)
+    private val LOOKS_LIKE_DOMAIN_RE = Regex("\\.(?:mx|com|org|net|gob|edu|info|xyz|top|site|vip|app|io|ly|co|me|cc|lat|shop|online|link|click|club|store|life|live|tech|pro|es|us|br|ar)\\b", RegexOption.IGNORE_CASE)
+    private val NON_HTTP_SCHEME_RE = Regex("^(?:mailto:|tel:|#|javascript:)", RegexOption.IGNORE_CASE)
+    private val RECV_SPF_SPLIT_RE = Regex("[\\s(]")
+    private val FILE_EXT_RE = Regex("\\.([a-z0-9]{1,8})$", RegexOption.IGNORE_CASE)
+    private val RISKY_MIME_RE = Regex("application/(?:vnd\\.android\\.package-archive|x-msdownload|x-sh|x-zip-compressed|zip|x-rar-compressed|x-7z-compressed|javascript|x-iso9660-image)|text/html|image/svg\\+xml")
+    private val ATTACHMENT_DISP_RE = Regex("\\battachment\\b", RegexOption.IGNORE_CASE)
+    private val HTML_FALLBACK_RE = Regex("<(?:html|body|div|table|a\\b|p\\b)[^>]*>", RegexOption.IGNORE_CASE)
+
+    private fun buildHeaderParamRegex(paramName: String): Regex =
+        Regex("(?:^|;)\\s*${Regex.escape(paramName)}\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^;\\s]+))", RegexOption.IGNORE_CASE)
+
+    private val HEADER_PARAM_REGEXES: Map<String, Regex> = mapOf(
+        "charset" to buildHeaderParamRegex("charset"),
+        "boundary" to buildHeaderParamRegex("boundary"),
+        "filename" to buildHeaderParamRegex("filename"),
+        "name" to buildHeaderParamRegex("name")
+    )
+
+    private fun buildAuthStatusRegex(token: String): Regex =
+        Regex("\\b$token\\s*=\\s*(pass|fail|softfail|permerror|temperror|neutral|none|bestguesspass)\\b", RegexOption.IGNORE_CASE)
+
+    private val AUTH_STATUS_REGEXES: Map<String, Regex> = mapOf(
+        "spf" to buildAuthStatusRegex("spf"),
+        "dkim" to buildAuthStatusRegex("dkim"),
+        "dmarc" to buildAuthStatusRegex("dmarc")
+    )
+
     private fun normalizeBasic(str: String): String {
         return Normalizer.normalize(str.lowercase(Locale.ROOT), Normalizer.Form.NFD)
-            .replace(Regex("[\\u0300-\\u036f]+"), "")
-            .replace(Regex("\\s+"), " ")
+            .replace(COMBINING_MARKS_RE, "")
+            .replace(WS_RE, " ")
             .trim()
     }
 
     private fun getRegDomain(hostname: String): String {
         val clean = hostname.lowercase(Locale.ROOT).trim().trimEnd('.')
         if (clean.isEmpty()) return ""
-        if (Regex("^\\d{1,3}(?:\\.\\d{1,3}){3}$").matches(clean)) return clean
+        if (IPV4_RE.matches(clean)) return clean
         val parts = clean.split('.').filter { it.isNotEmpty() }
         if (parts.size <= 2) return parts.joinToString(".")
         val lastTwo = parts.takeLast(2).joinToString(".")
@@ -191,9 +249,9 @@ object EscudoEmlParser {
     private fun extractHostname(urlStr: String): String {
         val raw = urlStr.trim()
         if (raw.isEmpty()) return ""
-        val withProto = if (Regex("^[a-z][a-z0-9+.\\-]*://", RegexOption.IGNORE_CASE).containsMatchIn(raw)) raw else "http://$raw"
+        val withProto = if (HAS_SCHEME_RE.containsMatchIn(raw)) raw else "http://$raw"
         return runCatching { URI(withProto).host?.lowercase(Locale.ROOT)?.removePrefix("www.") }.getOrNull()
-            ?: Regex("^(?:[a-z][a-z0-9+.\\-]*://)?([^/?#:]+)", RegexOption.IGNORE_CASE)
+            ?: FALLBACK_HOST_RE
                 .find(raw)?.groupValues?.getOrNull(1)?.lowercase(Locale.ROOT)?.removePrefix("www.")
             ?: ""
     }
@@ -209,21 +267,21 @@ object EscudoEmlParser {
     }
 
     fun decodeBase64Text(str: String, charset: String? = "utf-8"): String {
-        val clean = str.replace(Regex("[^A-Za-z0-9+/=]"), "")
+        val clean = str.replace(NON_BASE64_RE, "")
         if (clean.isEmpty()) return ""
         val bytes = runCatching { Base64.getMimeDecoder().decode(clean) }.getOrDefault(ByteArray(0))
         return String(bytes, resolveCharset(charset))
     }
 
     fun decodeQuotedPrintable(str: String, charset: String? = "utf-8"): String {
-        val unfolded = str.replace(Regex("=\\r?\\n"), "")
+        val unfolded = str.replace(QP_SOFT_BREAK_RE, "")
         val out = ArrayList<Byte>(unfolded.length)
         var i = 0
         while (i < unfolded.length) {
             val ch = unfolded[i]
             if (ch == '=' && i + 2 < unfolded.length) {
                 val hex = unfolded.substring(i + 1, i + 3)
-                if (Regex("^[0-9a-fA-F]{2}$").matches(hex)) {
+                if (HEX_PAIR_RE.matches(hex)) {
                     out.add(hex.toInt(16).toByte())
                     i += 3
                     continue
@@ -241,8 +299,8 @@ object EscudoEmlParser {
     }
 
     fun decodeRfc2047(str: String): String {
-        val collapsed = str.replace(Regex("(\\?=)\\s+(=\\?)"), "$1$2")
-        return Regex("=\\?([^?]+)\\?([bBqQ])\\?([^?]*)\\?=").replace(collapsed) { m ->
+        val collapsed = str.replace(RFC2047_GAP_RE, "$1$2")
+        return RFC2047_WORD_RE.replace(collapsed) { m ->
             val charset = m.groupValues[1]
             val enc = m.groupValues[2].uppercase(Locale.ROOT)
             val text = m.groupValues[3]
@@ -255,17 +313,17 @@ object EscudoEmlParser {
 
     private fun decodeHtmlEntities(str: String): String {
         var s = str
-            .replace(Regex("&nbsp;", RegexOption.IGNORE_CASE), " ")
-            .replace(Regex("&amp;", RegexOption.IGNORE_CASE), "&")
-            .replace(Regex("&lt;", RegexOption.IGNORE_CASE), "<")
-            .replace(Regex("&gt;", RegexOption.IGNORE_CASE), ">")
-            .replace(Regex("&quot;", RegexOption.IGNORE_CASE), "\"")
-            .replace(Regex("&#39;|&apos;", RegexOption.IGNORE_CASE), "'")
-        s = Regex("&#(\\d+);").replace(s) { m ->
+            .replace(HTML_NBSP_RE, " ")
+            .replace(HTML_AMP_RE, "&")
+            .replace(HTML_LT_RE, "<")
+            .replace(HTML_GT_RE, ">")
+            .replace(HTML_QUOT_RE, "\"")
+            .replace(HTML_APOS_RE, "'")
+        s = HTML_DEC_ENTITY_RE.replace(s) { m ->
             val code = m.groupValues[1].toIntOrNull() ?: -1
             if (code in 0..0x10ffff) String(Character.toChars(code)) else " "
         }
-        s = Regex("&#x([0-9a-f]+);", RegexOption.IGNORE_CASE).replace(s) { m ->
+        s = HTML_HEX_ENTITY_RE.replace(s) { m ->
             val code = m.groupValues[1].toIntOrNull(16) ?: -1
             if (code in 0..0x10ffff) String(Character.toChars(code)) else " "
         }
@@ -274,19 +332,19 @@ object EscudoEmlParser {
 
     private fun stripHtmlToText(html: String): String {
         val stripped = html
-            .replace(Regex("<style[\\s\\S]*?</style>", RegexOption.IGNORE_CASE), " ")
-            .replace(Regex("<script[\\s\\S]*?</script>", RegexOption.IGNORE_CASE), " ")
-            .replace(Regex("<!--[\\s\\S]*?-->"), " ")
-            .replace(Regex("<\\s*(?:br|/p|/div|/tr|/li|/h[1-6])\\s*/?>", RegexOption.IGNORE_CASE), "\n")
-            .replace(Regex("<[^>]+>"), " ")
+            .replace(HTML_STYLE_RE, " ")
+            .replace(HTML_SCRIPT_RE, " ")
+            .replace(HTML_COMMENT_RE, " ")
+            .replace(HTML_BLOCK_TAG_RE, "\n")
+            .replace(HTML_TAG_RE, " ")
         return decodeHtmlEntities(stripped)
-            .replace(Regex("[ \\t]+"), " ")
-            .replace(Regex("\\n\\s*\\n+"), "\n\n")
+            .replace(HORIZ_WS_RE, " ")
+            .replace(MULTI_NEWLINE_RE, "\n\n")
             .trim()
     }
 
     private fun parseHeaderBlock(rawHeaders: String): Map<String, List<String>> {
-        val lines = rawHeaders.split(Regex("\\r?\\n"))
+        val lines = rawHeaders.split(CRLF_OR_LF_RE)
         val unfolded = mutableListOf<String>()
         for (line in lines) {
             if (line.startsWith(" ") || line.startsWith("\t")) {
@@ -309,7 +367,7 @@ object EscudoEmlParser {
     }
 
     private fun getHeaderParam(headerVal: String, paramName: String): String {
-        val re = Regex("(?:^|;)\\s*${Regex.escape(paramName)}\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^;\\s]+))", RegexOption.IGNORE_CASE)
+        val re = HEADER_PARAM_REGEXES[paramName.lowercase(Locale.ROOT)] ?: buildHeaderParamRegex(paramName)
         val m = re.find(headerVal) ?: return ""
         val raw = when {
             m.groups[1] != null -> m.groupValues[1]
@@ -322,17 +380,17 @@ object EscudoEmlParser {
     fun parseAddressHeader(raw: String?): EmlAddress {
         val decoded = decodeRfc2047((raw ?: "").trim())
         if (decoded.isEmpty()) return EmlAddress()
-        val angleMatch = Regex("^(.*?)<\\s*([^>\\s]+@[^>\\s]+)\\s*>").find(decoded)
+        val angleMatch = ANGLE_ADDR_RE.find(decoded)
         val displayName: String
         val email: String
         if (angleMatch != null) {
             displayName = angleMatch.groupValues[1].trim().trim('"', '\'').trim()
             email = angleMatch.groupValues[2].trim().lowercase(Locale.ROOT)
         } else {
-            val bareEmail = Regex("([a-zA-Z0-9._%+\\-]+@[a-zA-Z0-9.\\-]+\\.[a-zA-Z]{2,})").find(decoded)
+            val bareEmail = BARE_EMAIL_RE.find(decoded)
             email = bareEmail?.groupValues?.get(1)?.lowercase(Locale.ROOT) ?: ""
             displayName = if (email.isNotEmpty()) {
-                decoded.replace(email, "", ignoreCase = true).replace(Regex("[<>\"]"), "").trim()
+                decoded.replace(email, "", ignoreCase = true).replace(STRIP_ANGLE_QUOTES_RE, "").trim()
             } else decoded
         }
         val domain = if (email.contains('@')) email.substringAfter('@').lowercase(Locale.ROOT) else ""
@@ -343,25 +401,22 @@ object EscudoEmlParser {
         val links = mutableListOf<EmlLink>()
         val disguisedLinks = mutableListOf<EmlDisguisedLink>()
         val seen = mutableSetOf<String>()
-        val anchorRe = Regex("<a\\b[^>]*\\bhref\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s>]+))[^>]*>([\\s\\S]*?)</a>", RegexOption.IGNORE_CASE)
-        val visDomainRe = Regex("(?:https?://|www\\.)?[a-z0-9][a-z0-9\\-]*(?:\\.[a-z0-9\\-]+)+", RegexOption.IGNORE_CASE)
-        val looksLikeDomainRe = Regex("\\.(?:mx|com|org|net|gob|edu|info|xyz|top|site|vip|app|io|ly|co|me|cc|lat|shop|online|link|click|club|store|life|live|tech|pro|es|us|br|ar)\\b", RegexOption.IGNORE_CASE)
 
-        for (m in anchorRe.findAll(html)) {
+        for (m in ANCHOR_RE.findAll(html)) {
             val rawHref = when {
                 m.groups[1] != null -> m.groupValues[1]
                 m.groups[2] != null -> m.groupValues[2]
                 else -> m.groupValues[3]
             }
             val href = decodeHtmlEntities(rawHref.trim())
-            if (href.isEmpty() || Regex("^(?:mailto:|tel:|#|javascript:)", RegexOption.IGNORE_CASE).containsMatchIn(href)) continue
-            val visibleText = stripHtmlToText(m.groupValues[4]).replace(Regex("\\s+"), " ").trim()
+            if (href.isEmpty() || NON_HTTP_SCHEME_RE.containsMatchIn(href)) continue
+            val visibleText = stripHtmlToText(m.groupValues[4]).replace(WS_RE, " ").trim()
             val hrefReg = getRegDomain(extractHostname(href))
             if (seen.add("$href|$visibleText")) {
                 links.add(EmlLink(href, visibleText, hrefReg))
             }
-            val visMatch = visDomainRe.find(visibleText)
-            if (visMatch != null && looksLikeDomainRe.containsMatchIn(visMatch.value)) {
+            val visMatch = VIS_DOMAIN_RE.find(visibleText)
+            if (visMatch != null && LOOKS_LIKE_DOMAIN_RE.containsMatchIn(visMatch.value)) {
                 val textReg = getRegDomain(extractHostname(visMatch.value))
                 if (textReg.isNotEmpty() && hrefReg.isNotEmpty() && textReg != hrefReg) {
                     disguisedLinks.add(
@@ -384,8 +439,8 @@ object EscudoEmlParser {
         val combinedAuth = authLines.joinToString(" ; ")
 
         fun pickStatus(token: String): String {
-            val m = Regex("\\b$token\\s*=\\s*(pass|fail|softfail|permerror|temperror|neutral|none|bestguesspass)\\b", RegexOption.IGNORE_CASE)
-                .find(combinedAuth) ?: return "unknown"
+            val re = AUTH_STATUS_REGEXES[token] ?: buildAuthStatusRegex(token)
+            val m = re.find(combinedAuth) ?: return "unknown"
             return when (val v = m.groupValues[1].lowercase(Locale.ROOT)) {
                 "bestguesspass" -> "pass"
                 "permerror", "temperror" -> "fail"
@@ -395,7 +450,7 @@ object EscudoEmlParser {
 
         var spf = pickStatus("spf")
         if (spf == "unknown" && recvSpfLines.isNotEmpty()) {
-            val firstWord = recvSpfLines[0].trim().split(Regex("[\\s(]")).firstOrNull()?.lowercase(Locale.ROOT) ?: ""
+            val firstWord = recvSpfLines[0].trim().split(RECV_SPF_SPLIT_RE).firstOrNull()?.lowercase(Locale.ROOT) ?: ""
             if (firstWord in setOf("pass", "fail", "softfail", "neutral", "none", "permerror", "temperror")) {
                 spf = if (firstWord == "permerror" || firstWord == "temperror") "fail" else firstWord
             }
@@ -408,11 +463,10 @@ object EscudoEmlParser {
 
     fun classifyAttachment(filename: String?, contentType: String?): EmlAttachment {
         val cleanName = decodeRfc2047((filename ?: "adjunto").trim())
-        val ext = Regex("\\.([a-z0-9]{1,8})$", RegexOption.IGNORE_CASE).find(cleanName)?.groupValues?.get(1)?.lowercase(Locale.ROOT) ?: ""
+        val ext = FILE_EXT_RE.find(cleanName)?.groupValues?.get(1)?.lowercase(Locale.ROOT) ?: ""
         val isDoubleExt = DOUBLE_EXT_BAIT.containsMatchIn(cleanName)
         val ctLow = (contentType ?: "").lowercase(Locale.ROOT)
-        val isRiskyMime = Regex("application/(?:vnd\\.android\\.package-archive|x-msdownload|x-sh|x-zip-compressed|zip|x-rar-compressed|x-7z-compressed|javascript|x-iso9660-image)|text/html|image/svg\\+xml")
-            .containsMatchIn(ctLow)
+        val isRiskyMime = RISKY_MIME_RE.containsMatchIn(ctLow)
         val isDangerous = isDoubleExt || ext in DANGEROUS_EXTENSIONS || isRiskyMime
         val reason = when {
             isDoubleExt -> "Doble extensión engañosa (técnica de evasión de malware)"
@@ -460,7 +514,7 @@ object EscudoEmlParser {
         val boundary = getHeaderParam(ctHeader, "boundary")
 
         val dispFilename = getHeaderParam(cdHeader, "filename").ifEmpty { getHeaderParam(ctHeader, "name") }
-        val isAttachment = Regex("\\battachment\\b", RegexOption.IGNORE_CASE).containsMatchIn(cdHeader) ||
+        val isAttachment = ATTACHMENT_DISP_RE.containsMatchIn(cdHeader) ||
             (dispFilename.isNotEmpty() && !mimeType.startsWith("multipart/"))
 
         if (mimeType.startsWith("multipart/") && boundary.isNotEmpty()) {
@@ -522,7 +576,7 @@ object EscudoEmlParser {
         parseMimePart(raw, 0, acc)
 
         if (acc.plainParts.isEmpty() && acc.htmlParts.isEmpty() && rawBody.isNotBlank()) {
-            if (Regex("<(?:html|body|div|table|a\\b|p\\b)[^>]*>", RegexOption.IGNORE_CASE).containsMatchIn(rawBody)) {
+            if (HTML_FALLBACK_RE.containsMatchIn(rawBody)) {
                 acc.htmlParts.add(rawBody)
             } else {
                 acc.plainParts.add(rawBody)

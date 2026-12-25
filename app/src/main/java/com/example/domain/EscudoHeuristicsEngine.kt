@@ -1290,45 +1290,91 @@ object EscudoHeuristicsEngine {
         val apps: List<IndexedLoanApp>
     )
 
+    private data class IndexedArchetype(
+        val archetype: FraudArchetype,
+        val normChannel: String,
+        val normHaystack: String
+    )
+
+    private class CatalogSearchCache(
+        val source: List<FraudArchetype>,
+        val size: Int,
+        val items: List<IndexedArchetype>
+    )
+
     @Volatile
     private var sipresCache: SipresIndexCache? = null
 
     @Volatile
     private var appsCache: AppsIndexCache? = null
 
+    @Volatile
+    private var catalogSearchCache: CatalogSearchCache? = null
+
+    private fun getCatalogSearchIndex(archetypes: List<FraudArchetype>): CatalogSearchCache {
+        val current = catalogSearchCache
+        if (current != null && current.source === archetypes && current.size == archetypes.size) {
+            return current
+        }
+        return synchronized(this) {
+            val recheck = catalogSearchCache
+            if (recheck != null && recheck.source === archetypes && recheck.size == archetypes.size) {
+                return@synchronized recheck
+            }
+            val indexed = archetypes.map { a ->
+                IndexedArchetype(
+                    archetype = a,
+                    normChannel = normalizeText(a.channel),
+                    normHaystack = normalizeText(
+                        "${a.title} ${a.cat} ${a.channel} ${a.source} ${a.tactics.joinToString(" ")} ${a.explanation} ${a.example}"
+                    )
+                )
+            }
+            CatalogSearchCache(archetypes, archetypes.size, indexed).also {
+                catalogSearchCache = it
+            }
+        }
+    }
+
     private fun getSipresIndex(sipresDb: List<SipresEntity>): SipresIndexCache {
         val current = sipresCache
         if (current != null && current.source === sipresDb && current.size == sipresDb.size) {
             return current
         }
-        val allOfficial = mutableSetOf<String>()
-        BRAND_OFFICIAL_DOMAINS.values.forEach { list ->
-            list.forEach { allOfficial.add(it.lowercase(Locale.ROOT)) }
-        }
-        val indexed = ArrayList<IndexedSipresEntity>(sipresDb.size)
-        for (ent in sipresDb) {
-            val nn = normalizeText(ent.n)
-            val ns = normalizeText(ent.s)
-            val re = if (ent.activa && nn.length >= 5 && nn !in GENERIC_SIPRES_NAMES) {
-                Regex("\\b${Regex.escape(nn)}\\b")
-            } else null
-            indexed.add(IndexedSipresEntity(ent, nn, ns, re))
-
-            val une = ent.une ?: continue
-            if (!une.verificado || une.web.isBlank()) continue
-            val cleanHost = une.web.trim().lowercase(Locale.ROOT)
-                .removePrefix("https://")
-                .removePrefix("http://")
-                .removePrefix("www.")
-                .substringBefore('/')
-                .trim()
-            if (cleanHost.contains('.')) {
-                val reg = getRegistrableDomain(cleanHost)
-                if (reg.isNotEmpty()) allOfficial.add(reg)
+        return synchronized(this) {
+            val recheck = sipresCache
+            if (recheck != null && recheck.source === sipresDb && recheck.size == sipresDb.size) {
+                return@synchronized recheck
             }
-        }
-        return SipresIndexCache(sipresDb, sipresDb.size, indexed, allOfficial).also {
-            sipresCache = it
+            val allOfficial = mutableSetOf<String>()
+            BRAND_OFFICIAL_DOMAINS.values.forEach { list ->
+                list.forEach { allOfficial.add(it.lowercase(Locale.ROOT)) }
+            }
+            val indexed = ArrayList<IndexedSipresEntity>(sipresDb.size)
+            for (ent in sipresDb) {
+                val nn = normalizeText(ent.n)
+                val ns = normalizeText(ent.s)
+                val re = if (ent.activa && nn.length >= 5 && nn !in GENERIC_SIPRES_NAMES) {
+                    Regex("\\b${Regex.escape(nn)}\\b")
+                } else null
+                indexed.add(IndexedSipresEntity(ent, nn, ns, re))
+
+                val une = ent.une ?: continue
+                if (!une.verificado || une.web.isBlank()) continue
+                val cleanHost = une.web.trim().lowercase(Locale.ROOT)
+                    .removePrefix("https://")
+                    .removePrefix("http://")
+                    .removePrefix("www.")
+                    .substringBefore('/')
+                    .trim()
+                if (cleanHost.contains('.')) {
+                    val reg = getRegistrableDomain(cleanHost)
+                    if (reg.isNotEmpty()) allOfficial.add(reg)
+                }
+            }
+            SipresIndexCache(sipresDb, sipresDb.size, indexed, allOfficial).also {
+                sipresCache = it
+            }
         }
     }
 
@@ -1337,24 +1383,30 @@ object EscudoHeuristicsEngine {
         if (current != null && current.source === appsDb && current.size == appsDb.size) {
             return current
         }
-        val splitHeadRe = Regex("\\s*[-:(]\\s*")
-        val indexed = ArrayList<IndexedLoanApp>()
-        for (app in appsDb) {
-            val appNorm = normalizeText(app.app)
-            if (appNorm.length < 4 || appNorm in AMBIGUOUS_APP_NAMES) continue
-            val shortHead = appNorm.split(splitHeadRe)[0].trim()
-            val candStrings = if (shortHead.length >= 6 && shortHead != appNorm && shortHead !in AMBIGUOUS_APP_NAMES) {
-                listOf(appNorm, shortHead)
-            } else {
-                listOf(appNorm)
+        return synchronized(this) {
+            val recheck = appsCache
+            if (recheck != null && recheck.source === appsDb && recheck.size == appsDb.size) {
+                return@synchronized recheck
             }
-            val candPairs = candStrings.map { cand ->
-                cand to Regex("(?:^|[^a-z0-9])${Regex.escape(cand)}(?=$|[^a-z0-9])")
+            val splitHeadRe = Regex("\\s*[-:(]\\s*")
+            val indexed = ArrayList<IndexedLoanApp>()
+            for (app in appsDb) {
+                val appNorm = normalizeText(app.app)
+                if (appNorm.length < 4 || appNorm in AMBIGUOUS_APP_NAMES) continue
+                val shortHead = appNorm.split(splitHeadRe)[0].trim()
+                val candStrings = if (shortHead.length >= 6 && shortHead != appNorm && shortHead !in AMBIGUOUS_APP_NAMES) {
+                    listOf(appNorm, shortHead)
+                } else {
+                    listOf(appNorm)
+                }
+                val candPairs = candStrings.map { cand ->
+                    cand to Regex("(?:^|[^a-z0-9])${Regex.escape(cand)}(?=$|[^a-z0-9])")
+                }
+                indexed.add(IndexedLoanApp(app, candPairs))
             }
-            indexed.add(IndexedLoanApp(app, candPairs))
-        }
-        return AppsIndexCache(appsDb, appsDb.size, indexed).also {
-            appsCache = it
+            AppsIndexCache(appsDb, appsDb.size, indexed).also {
+                appsCache = it
+            }
         }
     }
 
@@ -2376,12 +2428,12 @@ object EscudoHeuristicsEngine {
         val catFilter = category?.takeIf { it.isNotBlank() && it != "todas" } ?: ""
         val chFilter = channel?.takeIf { it.isNotBlank() && it != "todos" }?.let { normalizeText(it) } ?: ""
 
-        val items = catalog.archetypes.filter { a ->
-            if (catFilter.isNotEmpty() && a.cat != catFilter) return@filter false
-            if (chFilter.isNotEmpty() && !normalizeText(a.channel).contains(chFilter)) return@filter false
-            if (qNorm.isEmpty()) return@filter true
-            val hay = normalizeText("${a.title} ${a.cat} ${a.channel} ${a.source} ${a.tactics.joinToString(" ")} ${a.explanation} ${a.example}")
-            hay.contains(qNorm)
+        val indexed = getCatalogSearchIndex(catalog.archetypes).items
+        val items = indexed.mapNotNull { entry ->
+            if (catFilter.isNotEmpty() && entry.archetype.cat != catFilter) return@mapNotNull null
+            if (chFilter.isNotEmpty() && !entry.normChannel.contains(chFilter)) return@mapNotNull null
+            if (qNorm.isNotEmpty() && !entry.normHaystack.contains(qNorm)) return@mapNotNull null
+            entry.archetype
         }
         return CatalogSearchResult(catalog.categories.values.toList(), items, catalog.stats)
     }

@@ -37,12 +37,35 @@ class EncryptedLocalVault(private val context: Context) {
 
     private val ttlMs: Long = 7L * 24L * 60L * 60L * 1000L
 
-    private fun deriveKey(passphrase: String, salt: ByteArray): SecretKeySpec {
-        val spec = PBEKeySpec(passphrase.toCharArray(), salt, 120_000, 256)
-        val factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
-        val keyBytes = factory.generateSecret(spec).encoded
-        return SecretKeySpec(keyBytes, "AES")
+    private fun sanitizeId(id: String): String = id.replace(SAFE_ID_RE, "_")
+
+    private fun resolveRecordFile(id: String): Pair<String, File> {
+        val safeId = sanitizeId(id)
+        require(safeId.isNotEmpty()) { "Identificador de expediente inválido." }
+        val dir = vaultDir
+        val file = File(dir, "$safeId.enc.json")
+        require(file.canonicalFile.parentFile == dir.canonicalFile) {
+            "Identificador de expediente fuera de la bóveda local."
+        }
+        return safeId to file
     }
+
+    private suspend fun deriveKey(passphrase: String, salt: ByteArray): SecretKeySpec =
+        withContext(Dispatchers.Default) {
+            val passwordChars = passphrase.toCharArray()
+            val spec = PBEKeySpec(passwordChars, salt, 120_000, 256)
+            var keyBytes: ByteArray? = null
+            try {
+                val factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+                val encoded = factory.generateSecret(spec).encoded
+                keyBytes = encoded
+                SecretKeySpec(encoded, "AES")
+            } finally {
+                spec.clearPassword()
+                passwordChars.fill('\u0000')
+                keyBytes?.fill(0)
+            }
+        }
 
     suspend fun saveDraft(id: String, label: String, passphrase: String, draft: ComplaintDraft): VaultMetadata =
         withContext(Dispatchers.IO) {
@@ -53,13 +76,17 @@ class EncryptedLocalVault(private val context: Context) {
             val iv = ByteArray(12).also { random.nextBytes(it) }
             val key = deriveKey(passphrase, salt)
 
-            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(128, iv))
             val plaintext = json.encodeToString(draft).toByteArray(Charsets.UTF_8)
-            val encrypted = cipher.doFinal(plaintext)
+            val encrypted = try {
+                val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+                cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(128, iv))
+                cipher.doFinal(plaintext)
+            } finally {
+                plaintext.fill(0)
+            }
 
             val now = System.currentTimeMillis()
-            val safeId = id.replace(Regex("[^a-zA-Z0-9_-]"), "_")
+            val (safeId, targetFile) = resolveRecordFile(id)
             val record = EncryptedVaultRecord(
                 id = safeId,
                 label = label.ifBlank { "Expediente $safeId" }.take(80),
@@ -70,46 +97,58 @@ class EncryptedLocalVault(private val context: Context) {
                 iv = Base64.encodeToString(iv, Base64.NO_WRAP),
                 ciphertext = Base64.encodeToString(encrypted, Base64.NO_WRAP)
             )
-            File(vaultDir, "$safeId.enc.json").writeText(json.encodeToString(record), Charsets.UTF_8)
+            targetFile.writeText(json.encodeToString(record), Charsets.UTF_8)
             VaultMetadata(record.id, record.label, record.kind, record.createdAt, record.expiresAt)
         }
 
     suspend fun loadDraft(id: String, passphrase: String): ComplaintDraft = withContext(Dispatchers.IO) {
-        purgeExpired()
-        val file = File(vaultDir, "$id.enc.json")
+        val (_, file) = resolveRecordFile(id)
         if (!file.exists()) {
             throw IllegalStateException("Expediente no encontrado o expirado (vigencia máxima 7 días).")
         }
         val record = json.decodeFromString<EncryptedVaultRecord>(file.readText(Charsets.UTF_8))
+        if (record.expiresAt < System.currentTimeMillis()) {
+            file.delete()
+            throw IllegalStateException("Expediente no encontrado o expirado (vigencia máxima 7 días).")
+        }
         val salt = Base64.decode(record.salt, Base64.NO_WRAP)
         val iv = Base64.decode(record.iv, Base64.NO_WRAP)
         val ciphertext = Base64.decode(record.ciphertext, Base64.NO_WRAP)
         val key = deriveKey(passphrase, salt)
+        var decrypted: ByteArray? = null
         try {
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, iv))
-            val decrypted = cipher.doFinal(ciphertext)
+            decrypted = cipher.doFinal(ciphertext)
             json.decodeFromString<ComplaintDraft>(String(decrypted, Charsets.UTF_8))
         } catch (_: Exception) {
             throw IllegalArgumentException("PIN o frase incorrecta para descifrar el expediente.")
+        } finally {
+            decrypted?.fill(0)
         }
     }
 
     suspend fun listMetadata(): List<VaultMetadata> = withContext(Dispatchers.IO) {
-        purgeExpired()
+        val now = System.currentTimeMillis()
         vaultDir.listFiles { f -> f.name.endsWith(".enc.json") }
             ?.mapNotNull { f ->
                 runCatching {
                     val rec = json.decodeFromString<EncryptedVaultRecord>(f.readText(Charsets.UTF_8))
-                    VaultMetadata(rec.id, rec.label, rec.kind, rec.createdAt, rec.expiresAt)
+                    if (rec.expiresAt < now) {
+                        f.delete()
+                        null
+                    } else {
+                        VaultMetadata(rec.id, rec.label, rec.kind, rec.createdAt, rec.expiresAt)
+                    }
                 }.getOrNull()
             }
             ?.sortedByDescending { it.createdAt }
             ?: emptyList()
     }
 
-    suspend fun deleteRecord(id: String) = withContext(Dispatchers.IO) {
-        File(vaultDir, "$id.enc.json").delete()
+    suspend fun deleteRecord(id: String): Boolean = withContext(Dispatchers.IO) {
+        val (_, file) = resolveRecordFile(id)
+        file.delete()
     }
 
     suspend fun purgeExpired() = withContext(Dispatchers.IO) {
@@ -126,5 +165,9 @@ class EncryptedLocalVault(private val context: Context) {
     suspend fun wipeAll() = withContext(Dispatchers.IO) {
         vaultDir.listFiles()?.forEach { it.delete() }
         File(context.cacheDir, "pdfs").listFiles()?.forEach { it.delete() }
+    }
+
+    companion object {
+        private val SAFE_ID_RE = Regex("[^a-zA-Z0-9_-]")
     }
 }
