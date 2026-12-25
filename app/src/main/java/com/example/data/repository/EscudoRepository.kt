@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.data.model.FraudCatalogData
 import com.example.data.model.LoanAppRecord
 import com.example.data.model.SipresEntity
 import kotlinx.coroutines.Dispatchers
@@ -51,6 +52,11 @@ class EscudoRepository(private val context: Context) {
     suspend fun loadLoanAppsDatabase(): List<LoanAppRecord> = withContext(Dispatchers.IO) {
         val raw = context.assets.open("apps_prestamo_db.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
         json.decodeFromString<List<LoanAppRecord>>(raw)
+    }
+
+    suspend fun loadFraudCatalog(): FraudCatalogData = withContext(Dispatchers.IO) {
+        val raw = context.assets.open("escudo_fraud_catalog.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
+        json.decodeFromString<FraudCatalogData>(raw)
     }
 
     companion object {

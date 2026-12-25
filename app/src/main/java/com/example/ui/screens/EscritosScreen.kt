@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -36,18 +37,12 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
-import androidx.compose.material.icons.automirrored.rounded.Message
-import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.PictureAsPdf
-import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -89,6 +84,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.model.ComplaintDraft
+import com.example.data.model.FraudCatalogData
 import com.example.data.model.LegalProcedureType
 import com.example.data.model.SipresEntity
 import com.example.data.model.VaultMetadata
@@ -96,25 +92,22 @@ import com.example.data.repository.EscudoRepository
 import com.example.domain.CurpValidationResult
 import com.example.domain.ForenseAnalysisResult
 import com.example.domain.GeneratedPdfInfo
-import com.example.ui.components.AbmClabeDecoder
+import com.example.domain.ImageEvidenceMeta
 import com.example.ui.components.EscudoSearchField
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.StatusPill
-import com.example.ui.components.WebKpiCard
 import com.example.ui.components.WebModuleHeader
 import com.example.ui.components.WebMonoBadge
 import com.example.ui.theme.AlertCrimson
-import com.example.ui.theme.AlertRose
-import com.example.ui.theme.InfoIndigo
 import com.example.ui.theme.LegalEmerald
 import com.example.ui.theme.LegalGold
 import com.example.ui.theme.LegalGoldBadgeText
 import com.example.ui.theme.PureWhite
 import com.example.ui.theme.ShieldGoldStroke
-import com.example.ui.theme.SkyAccent
 import com.example.ui.theme.SlateBorder
 import com.example.ui.theme.SlateInk
 import com.example.ui.theme.SlateMuted
+import java.io.File
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -129,13 +122,34 @@ fun EscritosScreen(
     sipresAll: List<SipresEntity>,
     generatedPdf: GeneratedPdfInfo?,
     isGeneratingPdf: Boolean,
+    fraudCatalog: FraudCatalogData?,
+    forenseTab: Int,
     forenseInput: String,
+    forenseUrlInput: String,
+    forenseEmlInput: String,
+    forenseOcrText: String,
+    forenseImageMeta: ImageEvidenceMeta?,
+    isScanningMedia: Boolean,
+    scanStatusLabel: String?,
+    shareOriginBanner: String?,
     forenseResult: ForenseAnalysisResult?,
     vaultItems: List<VaultMetadata>,
     onUpdateDraft: ((ComplaintDraft) -> ComplaintDraft) -> Unit,
     onGeneratePdf: () -> Unit,
+    onForenseTabChange: (Int) -> Unit,
     onForenseInputChange: (String) -> Unit,
+    onForenseUrlChange: (String) -> Unit,
+    onForenseEmlChange: (String) -> Unit,
+    onForenseOcrTextChange: (String) -> Unit,
+    onDismissShareBanner: () -> Unit,
     onRunForense: (String?) -> Unit,
+    onRunUrlAnalysis: (String?) -> Unit,
+    onRunEmlAnalysis: (String?) -> Unit,
+    onLoadSamplePhishingEml: () -> Unit,
+    onLoadSampleLegitEml: () -> Unit,
+    onAnalyzeImageUri: (Uri, File?) -> Unit,
+    onReanalyzeOcrText: () -> Unit,
+    onAnalyzeEmlUri: (Uri) -> Unit,
     onApplyForense: (ForenseAnalysisResult) -> Unit,
     onSaveToVault: (String, String) -> Unit,
     onLoadFromVault: (String, String, () -> Unit) -> Unit,
@@ -149,11 +163,32 @@ fun EscritosScreen(
     // as completely standalone modules; Bóveda AES-256 opens directly via modal or subTab 2.
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         when (subTab) {
-            1 -> ForenseLabStandalone(
+            1 -> ForenseLabScreen(
+                fraudCatalog = fraudCatalog,
+                activeTab = forenseTab,
                 input = forenseInput,
+                urlInput = forenseUrlInput,
+                emlInput = forenseEmlInput,
+                ocrText = forenseOcrText,
+                imageMeta = forenseImageMeta,
+                isScanningMedia = isScanningMedia,
+                scanStatusLabel = scanStatusLabel,
+                shareOriginBanner = shareOriginBanner,
                 result = forenseResult,
+                onTabChange = onForenseTabChange,
                 onInputChange = onForenseInputChange,
+                onUrlChange = onForenseUrlChange,
+                onEmlChange = onForenseEmlChange,
+                onOcrTextChange = onForenseOcrTextChange,
+                onDismissShareBanner = onDismissShareBanner,
                 onRunAnalysis = onRunForense,
+                onRunUrlAnalysis = onRunUrlAnalysis,
+                onRunEmlAnalysis = onRunEmlAnalysis,
+                onLoadSamplePhishingEml = onLoadSamplePhishingEml,
+                onLoadSampleLegitEml = onLoadSampleLegitEml,
+                onAnalyzeImageUri = onAnalyzeImageUri,
+                onReanalyzeOcrText = onReanalyzeOcrText,
+                onAnalyzeEmlUri = onAnalyzeEmlUri,
                 onApplyToComplaint = onApplyForense,
                 onShowToast = onShowToast,
                 modifier = Modifier
@@ -1197,276 +1232,6 @@ private fun LivePdfPreviewSheet(
                 color = SlateMuted
             )
         }
-    }
-}
-
-// ============================================================================
-// STANDALONE WEB MODULE 4: LABORATORIO HEURÍSTICO DE MENSAJES & EVIDENCIAS
-// ============================================================================
-@Composable
-private fun ForenseLabStandalone(
-    input: String,
-    result: ForenseAnalysisResult?,
-    onInputChange: (String) -> Unit,
-    onRunAnalysis: (String?) -> Unit,
-    onApplyToComplaint: (ForenseAnalysisResult) -> Unit,
-    onShowToast: (String) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val context = LocalContext.current
-    var inputMode by remember { mutableIntStateOf(0) } // 0=Mensaje de Texto, 1=Enlace URL, 2=Cuenta CLABE
-    var clabeField by remember { mutableStateOf("") }
-    val embeddedClabe = remember(input) {
-        Regex("\\b\\d{18}\\b").find(input)?.value?.let { AbmClabeDecoder.decode(it) }
-    }
-
-    val quickExamples = listOf(
-        Triple("Falso Banco", AlertCrimson, "Me llamaron supuestos ejecutivos de BBVA área de fraudes y me pidieron depositar $2,200 de fianza a la CLABE 646180110400000018 para liberar un crédito preaprobado."),
-        Triple("Montadeudas", LegalGold, "Descargué la app Mexicash y me están amenazando con escribir a mis contactos de WhatsApp si no pago el doble en 7 días."),
-        Triple("Sin Buró", SlateInk, "PRÉSTAMO SIN BURÓ $40,000 APROBADO HOY! Solo deposita $1,500 de comisión por apertura en OXXO Spin para desbloquear tu dinero."),
-        Triple("Legítimo", LegalEmerald, "Confirmación oficial de cita en sucursal bancaria para firma de contrato de crédito personal. No se solicita ningún pago ni depósito previo.")
-    )
-
-    LazyColumn(
-        modifier = modifier,
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        // Editorial Web Module Header + 4 One-Click Test Cases
-        item {
-            WebModuleHeader(
-                eyebrow = "Ciberseguridad Cívica • Análisis Heurístico Digital",
-                title = "Laboratorio Heurístico de Mensajes & Evidencias",
-                description = "Inspecciona chats de WhatsApp, enlaces sospechosos y cuentas CLABE receptoras con evaluación heurística de riesgo 100% offline.",
-                icon = Icons.Rounded.Memory,
-                trailingContent = {
-                    Surface(
-                        color = MaterialTheme.colorScheme.surface,
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .horizontalScroll(rememberScrollState())
-                                .padding(6.dp),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            quickExamples.forEach { (label, accent, text) ->
-                                Surface(
-                                    color = accent.copy(alpha = 0.12f),
-                                    contentColor = accent,
-                                    shape = RoundedCornerShape(8.dp),
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .clickable {
-                                            inputMode = 0
-                                            onRunAnalysis(text)
-                                        }
-                                ) {
-                                    Text(
-                                        text = label,
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            )
-        }
-
-        // 4 Heuristic KPI Cards
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                WebKpiCard("Motor IA", "Offline", "EscudoBot v3 Local", InfoIndigo, Icons.Rounded.Psychology, Modifier.weight(1f))
-                WebKpiCard("Cruce Bases", "409+399", "SIPRES & Radar", LegalGold, Icons.Rounded.Shield, Modifier.weight(1f))
-            }
-        }
-
-        // Mode Tabs: Mensaje de Texto | Enlace URL | Cuenta CLABE (ABM)
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                listOf(
-                    Triple(0, "Mensaje de Texto", Icons.AutoMirrored.Rounded.Message),
-                    Triple(1, "Enlace URL", Icons.Rounded.Link),
-                    Triple(2, "Cuenta CLABE", Icons.Rounded.AccountBalance)
-                ).forEach { (idx, label, icon) ->
-                    val active = inputMode == idx
-                    Surface(
-                        color = if (active) SlateInk else MaterialTheme.colorScheme.surface,
-                        contentColor = if (active) PureWhite else MaterialTheme.colorScheme.onSurfaceVariant,
-                        shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.dp, if (active) LegalGold else MaterialTheme.colorScheme.outline),
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable { inputMode = idx }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 9.dp),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(icon, null, modifier = Modifier.size(14.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text(label, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                }
-            }
-        }
-
-        if (inputMode == 2) {
-            item {
-                val decoded = remember(clabeField) { AbmClabeDecoder.decode(clabeField) }
-                Surface(
-                    color = MaterialTheme.colorScheme.surface,
-                    shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.dp, SkyAccent.copy(alpha = 0.4f)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Decodificador Heurístico Banxico / ABM", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
-                        OutlinedTextField(
-                            value = clabeField,
-                            onValueChange = { clabeField = it.filter { ch -> ch.isDigit() || ch == ' ' }.take(22) },
-                            label = { Text("Pega la CLABE de 18 dígitos") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        decoded?.let { res ->
-                            val accent = if (res.isFintechOrAggregator || !res.isChecksumValid) AlertCrimson else LegalEmerald
-                            Surface(
-                                color = accent.copy(alpha = 0.10f),
-                                shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(1.dp, accent.copy(alpha = 0.35f)),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text("ABM ${res.bankCode} • ${res.bankName}", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = accent)
-                                    Text(res.warning ?: "Dígito verificador válido. Confirma que la razón social del beneficiario coincida con SIPRES.", style = MaterialTheme.typography.bodySmall)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        } else {
-            item {
-                OutlinedTextField(
-                    value = input,
-                    onValueChange = onInputChange,
-                    label = {
-                        Text(
-                            if (inputMode == 1) "Pega el enlace sospechoso (ej. https://bbva-bloqueo-mx.xyz/token)"
-                            else "Pega el mensaje de WhatsApp, SMS o describe qué ocurrió"
-                        )
-                    },
-                    minLines = 4,
-                    modifier = Modifier.fillMaxWidth().testTag("forense_input")
-                )
-            }
-
-            item {
-                Button(
-                    onClick = { onRunAnalysis(null) },
-                    colors = ButtonDefaults.buttonColors(containerColor = LegalGold, contentColor = PureWhite),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp)
-                        .testTag("forense_analyze_btn")
-                ) {
-                    Icon(Icons.Rounded.Psychology, null)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Ejecutar Auditoría Heurística")
-                }
-            }
-        }
-
-        // Auto-detect embedded 18-digit CLABE inside text input
-        embeddedClabe?.let { clabe ->
-            item {
-                Surface(
-                    color = SkyAccent.copy(alpha = 0.10f),
-                    shape = RoundedCornerShape(14.dp),
-                    border = BorderStroke(1.dp, SkyAccent.copy(alpha = 0.35f)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("CLABE DETECTADA EN EL MENSAJE • ABM ${clabe.bankCode}", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = SkyAccent)
-                        Text(clabe.bankName, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
-                        clabe.warning?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = AlertCrimson) }
-                    }
-                }
-            }
-        }
-
-        result?.let { res ->
-            item {
-                val sevColor = when (res.severity) {
-                    "critica" -> AlertCrimson
-                    "alta" -> LegalGold
-                    else -> InfoIndigo
-                }
-                Surface(
-                    color = MaterialTheme.colorScheme.surface,
-                    shape = RoundedCornerShape(18.dp),
-                    border = BorderStroke(1.5.dp, sevColor.copy(alpha = 0.5f)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            StatusPill("SEVERIDAD ${res.severity.uppercase()}", sevColor.copy(alpha = 0.14f), sevColor)
-                            StatusPill(res.recommendedProcedure.shortTitle, LegalGold.copy(alpha = 0.14f), LegalGold)
-                        }
-                        Text(res.title, style = MaterialTheme.typography.titleLarge)
-                        Text(res.summary, style = MaterialTheme.typography.bodyMedium)
-
-                        res.detectedSipres?.let { ent ->
-                            StatusPill("SIPRES detectada: ${ent.displayName} (#${ent.f})", LegalEmerald.copy(alpha = 0.14f), LegalEmerald)
-                        }
-                        res.detectedLoanApp?.let { app ->
-                            StatusPill("App en Radar: ${app.app} (${app.reportes} reportes)", AlertCrimson.copy(alpha = 0.14f), AlertCrimson)
-                        }
-
-                        Text("Fundamento: ${res.legalBasis}", style = MaterialTheme.typography.bodySmall, color = LegalGold)
-                        Text("Pasos inmediatos:", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
-                        res.actionSteps.forEachIndexed { idx, step ->
-                            Text("${idx + 1}. $step", style = MaterialTheme.typography.bodySmall)
-                        }
-
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            OutlinedButton(
-                                onClick = {
-                                    val txt = "Evaluación Heurística (Escudo Financiero Pro): ${res.title} [${res.severity.uppercase()}] • Vía recomendada: ${res.recommendedProcedure.shortTitle} • ${res.summary}"
-                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                    cm?.setPrimaryClip(ClipData.newPlainText("Evaluación Heurística", txt))
-                                    onShowToast("Evaluación heurística copiada al portapapeles.")
-                                },
-                                modifier = Modifier.weight(0.9f)
-                            ) {
-                                Icon(Icons.Rounded.ContentCopy, null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("Copiar", maxLines = 1)
-                            }
-                            Button(
-                                onClick = { onApplyToComplaint(res) },
-                                colors = ButtonDefaults.buttonColors(containerColor = LegalGold, contentColor = PureWhite),
-                                modifier = Modifier.weight(1.3f).testTag("forense_apply_complaint_btn")
-                            ) {
-                                Icon(Icons.Rounded.Description, null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(5.dp))
-                                Text("Iniciar Queja", maxLines = 1)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        item { Spacer(Modifier.height(16.dp)) }
     }
 }
 

@@ -1,10 +1,12 @@
 package com.example
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -132,14 +134,18 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 
 class MainActivity : ComponentActivity() {
+    private val vm: EscudoViewModel by viewModels()
+
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (savedInstanceState == null && (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) {
+            vm.handleIncomingIntent(intent)
+        }
         setContent {
             val windowSizeClass = calculateWindowSizeClass(this)
             val usePermanentSidebar = windowSizeClass.widthSizeClass == WindowWidthSizeClass.Expanded
-            val vm: EscudoViewModel = viewModel()
             val darkPref by vm.darkThemePreference.collectAsStateWithLifecycle()
             val systemDark = isSystemInDarkTheme()
             val isDark = darkPref ?: systemDark
@@ -162,6 +168,12 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        vm.handleIncomingIntent(intent)
     }
 }
 
@@ -235,8 +247,18 @@ private fun EscudoAppRoot(
     val curpResult by vm.curpValidation.collectAsStateWithLifecycle()
     val generatedPdf by vm.generatedPdf.collectAsStateWithLifecycle()
     val isGeneratingPdf by vm.isGeneratingPdf.collectAsStateWithLifecycle()
+    val fraudCatalog by vm.fraudCatalog.collectAsStateWithLifecycle()
+    val forenseTab by vm.forenseTab.collectAsStateWithLifecycle()
     val forenseInput by vm.forenseInput.collectAsStateWithLifecycle()
+    val forenseUrlInput by vm.forenseUrlInput.collectAsStateWithLifecycle()
+    val forenseEmlInput by vm.forenseEmlInput.collectAsStateWithLifecycle()
+    val forenseOcrText by vm.forenseOcrText.collectAsStateWithLifecycle()
+    val forenseImageMeta by vm.forenseImageMeta.collectAsStateWithLifecycle()
+    val isScanningMedia by vm.isScanningMedia.collectAsStateWithLifecycle()
+    val scanStatusLabel by vm.scanStatusLabel.collectAsStateWithLifecycle()
     val forenseResult by vm.forenseResult.collectAsStateWithLifecycle()
+    val pendingPrefillResult by vm.pendingPrefillResult.collectAsStateWithLifecycle()
+    val shareOriginBanner by vm.shareOriginBanner.collectAsStateWithLifecycle()
     val vaultItems by vm.vaultItems.collectAsStateWithLifecycle()
     val snackbarMessage by vm.snackbarMessage.collectAsStateWithLifecycle()
 
@@ -478,14 +500,35 @@ private fun EscudoAppRoot(
                             sipresAll = sipresAll,
                             generatedPdf = generatedPdf,
                             isGeneratingPdf = isGeneratingPdf,
+                            fraudCatalog = fraudCatalog,
+                            forenseTab = forenseTab,
                             forenseInput = forenseInput,
+                            forenseUrlInput = forenseUrlInput,
+                            forenseEmlInput = forenseEmlInput,
+                            forenseOcrText = forenseOcrText,
+                            forenseImageMeta = forenseImageMeta,
+                            isScanningMedia = isScanningMedia,
+                            scanStatusLabel = scanStatusLabel,
+                            shareOriginBanner = shareOriginBanner,
                             forenseResult = forenseResult,
                             vaultItems = vaultItems,
                             onUpdateDraft = vm::updateDraft,
                             onGeneratePdf = vm::generatePdf,
+                            onForenseTabChange = vm::setForenseTab,
                             onForenseInputChange = vm::updateForenseInput,
+                            onForenseUrlChange = vm::updateForenseUrlInput,
+                            onForenseEmlChange = vm::updateForenseEmlInput,
+                            onForenseOcrTextChange = vm::updateForenseOcrText,
+                            onDismissShareBanner = vm::dismissShareBanner,
                             onRunForense = vm::runForenseAnalysis,
-                            onApplyForense = vm::applyForenseToComplaint,
+                            onRunUrlAnalysis = vm::runUrlAnalysis,
+                            onRunEmlAnalysis = vm::runEmlAnalysis,
+                            onLoadSamplePhishingEml = vm::loadSamplePhishingEml,
+                            onLoadSampleLegitEml = vm::loadSampleLegitEml,
+                            onAnalyzeImageUri = vm::analyzeImageUri,
+                            onReanalyzeOcrText = vm::reanalyzeOcrText,
+                            onAnalyzeEmlUri = vm::analyzeEmlUri,
+                            onApplyForense = vm::requestApplyForenseToComplaint,
                             onSaveToVault = vm::saveDraftToVault,
                             onLoadFromVault = vm::loadDraftFromVault,
                             onDeleteVaultItem = vm::deleteVaultItem,
@@ -585,6 +628,40 @@ private fun EscudoAppRoot(
             },
             dismissButton = {
                 TextButton(onClick = { showPanicConfirm = false }) { Text("Cancelar") }
+            }
+        )
+    }
+
+    pendingPrefillResult?.let { pending ->
+        AlertDialog(
+            onDismissRequest = vm::dismissPrefillConfirm,
+            icon = { Icon(Icons.Rounded.Description, null, tint = LegalGold) },
+            title = { Text("Ya tienes un borrador de queja") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Tu formulario de reclamación ya contiene datos capturados. ¿Cómo deseas incorporar el dictamen \"${pending.title}\"?",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(
+                        text = "• Conservar y anexar: mantiene tu nombre, CURP, entidad y monto actuales, y añade la evidencia al relato de hechos.\n• Reemplazar caso: actualiza vía procesal, causa y entidad según el análisis.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            confirmButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TextButton(onClick = { vm.applyForenseToComplaint(pending, preserveExisting = false) }) {
+                        Text("Reemplazar", color = AlertCrimson)
+                    }
+                    TextButton(onClick = { vm.applyForenseToComplaint(pending, preserveExisting = true) }) {
+                        Text("Conservar y anexar", color = LegalGold, fontWeight = FontWeight.Bold)
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = vm::dismissPrefillConfirm) { Text("Cancelar") }
             }
         )
     }

@@ -171,8 +171,8 @@ fun HomeScreen(
             ),
             GuideEntry(
                 4,
-                "4. Cómo detectar si un mensaje, captura, enlace o cuenta CLABE es estafa",
-                "Pega el SMS, WhatsApp, URL o cuenta CLABE en el Laboratorio Heurístico para evaluar patrones de phishing, cobro ilegal de anticipos o suplantación bancaria en segundos.",
+                "4. Cómo detectar si un mensaje, captura, QR, enlace o correo .eml es estafa",
+                "Comparte o pega SMS, WhatsApp, capturas (OCR ML Kit), códigos QR/CoDi, URLs, correos .eml o CLABEs en el Laboratorio Heurístico v3.5 con catálogo MX de 3,132 mensajes 100% offline.",
                 "Ir a Laboratorio Heurístico",
                 AppDestination.ESCRITOS,
                 1
@@ -602,7 +602,7 @@ fun HomeScreen(
                                 number = "4",
                                 title = "Laboratorio Heurístico",
                                 timeLabel = "~1 min",
-                                subtitle = "Analiza SMS sospechosos, URLs de phishing y cuentas CLABE.",
+                                subtitle = "SMS, OCR/QR ML Kit, URLs, correos .eml y catálogo MX 3,132.",
                                 icon = Icons.Rounded.Psychology,
                                 accent = InfoIndigo,
                                 testTag = "home_card_forense",

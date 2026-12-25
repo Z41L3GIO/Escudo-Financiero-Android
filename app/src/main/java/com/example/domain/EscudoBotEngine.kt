@@ -1,14 +1,16 @@
 package com.example.domain
 
+import com.example.data.model.FraudCatalogData
 import com.example.data.model.LegalProcedureType
 import com.example.data.model.LoanAppRecord
 import com.example.data.model.SipresEntity
 import com.example.data.repository.EscudoRepository
+import java.util.Locale
 
 data class ForenseAnalysisResult(
     val scenarioId: String,
     val title: String,
-    val severity: String, // critica, alta, media
+    val severity: String, // critica, alta, media, baja
     val recommendedProcedure: LegalProcedureType,
     val suggestedCausa: String,
     val legalBasis: String,
@@ -16,10 +18,17 @@ data class ForenseAnalysisResult(
     val actionSteps: List<String>,
     val detectedSipres: SipresEntity?,
     val detectedLoanApp: LoanAppRecord?,
-    val extractedAmount: String?
+    val extractedAmount: String?,
+    val heuristicResult: HeuristicAnalysisResult? = null
 )
 
+/**
+ * EscudoBotEngine v4 — Fusiona el motor heurístico híbrido v3.5.0 (24 tipologías MX + ML Naive Bayes +
+ * Arquetipos + IOCs) con los 9 escenarios procesales clásicos de defensa financiera (CONDUSEF / UNE / REDECO / REUS / 088).
+ */
 object EscudoBotEngine {
+
+    const val VERSION = "4.0.0"
 
     private data class ScenarioSpec(
         val id: String,
@@ -234,30 +243,94 @@ object EscudoBotEngine {
         Regex("\\b(plata|platacard)\\b") to listOf("banco plata")
     )
 
+    private val AMBIGUOUS_LEGACY_APPS = setOf(
+        "dinero hoy", "efectivo hoy", "mi credito", "mi prestamo", "mi peso", "pago facil",
+        "dinero rapido", "apoyo economico", "si sale", "para mia", "claro", "ala", "alas", "nu",
+        "money", "easy", "confiar", "quincena", "conveniente", "contigo", "cash", "varos"
+    )
+
+    private fun mapCategoryToProcedure(res: HeuristicAnalysisResult): LegalProcedureType {
+        val hasSipres = res.matchedEnt != null
+        return when (res.dominantCategory) {
+            "phishing_bancario", "robo_credenciales_otp", "url_phishing" ->
+                if (hasSipres) LegalProcedureType.CONDUSEF else LegalProcedureType.MP_088
+            "montadeudas_extorsion" ->
+                if (hasSipres && res.matchedApp == null) LegalProcedureType.REDECO else LegalProcedureType.MP_088
+            else -> LegalProcedureType.MP_088
+        }
+    }
+
+    private fun mapRiskLevelToSeverity(riskLevel: String): String = when (riskLevel) {
+        "critico" -> "critica"
+        "moderado" -> "alta"
+        "precaucion" -> "media"
+        else -> "baja"
+    }
+
+    private fun formatAmountForDraft(amount: Double): String {
+        return if (amount % 1.0 == 0.0) amount.toLong().toString()
+        else String.format(Locale.US, "%.2f", amount)
+    }
+
+    fun fromHeuristicResult(res: HeuristicAnalysisResult): ForenseAnalysisResult {
+        val proc = mapCategoryToProcedure(res)
+        val extractedAmount = res.iocs.amounts.firstOrNull()?.let(::formatAmountForDraft)
+        return ForenseAnalysisResult(
+            scenarioId = res.dominantCategory,
+            title = res.verdictTitle,
+            severity = mapRiskLevelToSeverity(res.riskLevel),
+            recommendedProcedure = proc,
+            suggestedCausa = res.tipologia,
+            legalBasis = res.legalBasis,
+            summary = res.verdictSummary,
+            actionSteps = res.actions,
+            detectedSipres = res.matchedEnt,
+            detectedLoanApp = res.matchedApp,
+            extractedAmount = extractedAmount,
+            heuristicResult = res
+        )
+    }
+
     fun analyze(
         rawText: String,
         sipresList: List<SipresEntity>,
-        loanApps: List<LoanAppRecord>
+        loanApps: List<LoanAppRecord>,
+        fraudCatalog: FraudCatalogData? = null
     ): ForenseAnalysisResult {
-        val norm = EscudoRepository.normalizeText(rawText)
+        val opts = HeuristicOptions(
+            sipresDb = sipresList,
+            appsDb = loanApps,
+            fraudCatalog = fraudCatalog
+        )
+        val hRes = EscudoHeuristicsEngine.analyzeText(rawText, opts)
+        val chatDerivation = EscudoHeuristicsEngine.isLikelyScamOrUrlForChat(rawText, opts)
 
-        // 1. Detect loan app match (prioritize apps with >= 5 chars or exact word)
-        val matchedApp = loanApps.firstOrNull { app ->
-            val appNorm = EscudoRepository.normalizeText(app.app)
-            appNorm.length >= 4 && Regex("\\b${Regex.escape(appNorm)}\\b").containsMatchIn(norm)
+        // Prioritize hybrid heuristics v3.5.0 when fraud/risk or explicit scam/URL derivation is detected
+        if (hRes.score >= 30 || (chatDerivation != null && hRes.score >= 15)) {
+            return fromHeuristicResult(hRes)
         }
 
-        // 2. Detect SIPRES entity match
-        var matchedSipres: SipresEntity? = null
-        for ((pattern, keywords) in ENTITY_ALIASES) {
-            if (pattern.containsMatchIn(norm)) {
-                matchedSipres = sipresList.firstOrNull { entity ->
-                    entity.activa && keywords.any { kw ->
-                        EscudoRepository.normalizeText(entity.displayName).contains(kw) ||
-                            EscudoRepository.normalizeText(entity.s).contains(kw)
+        // Classic legal orientation routing for non-scam inquiries (REUS, usura, retención, cargo no reconocido, etc.)
+        val norm = EscudoRepository.normalizeText(rawText)
+
+        val matchedApp = hRes.matchedApp ?: loanApps.firstOrNull { app ->
+            val appNorm = EscudoRepository.normalizeText(app.app)
+            appNorm.length >= 4 && appNorm !in AMBIGUOUS_LEGACY_APPS &&
+                Regex("\\b${Regex.escape(appNorm)}\\b").containsMatchIn(norm)
+        }
+
+        var matchedSipres: SipresEntity? = hRes.matchedEnt
+        if (matchedSipres == null) {
+            for ((pattern, keywords) in ENTITY_ALIASES) {
+                if (pattern.containsMatchIn(norm)) {
+                    matchedSipres = sipresList.firstOrNull { entity ->
+                        entity.activa && keywords.any { kw ->
+                            EscudoRepository.normalizeText(entity.displayName).contains(kw) ||
+                                EscudoRepository.normalizeText(entity.s).contains(kw)
+                        }
                     }
+                    if (matchedSipres != null) break
                 }
-                if (matchedSipres != null) break
             }
         }
         if (matchedSipres == null) {
@@ -267,7 +340,6 @@ object EscudoBotEngine {
             }
         }
 
-        // 3. Score scenarios
         var bestScenario: ScenarioSpec? = null
         var bestScore = 0
         for (spec in SCENARIOS) {
@@ -284,38 +356,31 @@ object EscudoBotEngine {
             }
         }
 
-        // Extract money amount if present
+        val amountFromIoc = hRes.iocs.amounts.firstOrNull()?.let(::formatAmountForDraft)
         val amountMatch = Regex("\\$?\\s*([0-9]{1,3}(?:,[0-9]{3})+(?:\\.[0-9]{1,2})?|[0-9]{3,7}(?:\\.[0-9]{1,2})?)").find(rawText)
-        val extractedAmount = amountMatch?.groupValues?.getOrNull(1)?.replace(",", "")
+        val extractedAmount = amountFromIoc ?: amountMatch?.groupValues?.getOrNull(1)?.replace(",", "")
 
-        val chosen = bestScenario ?: ScenarioSpec(
-            id = "general_condusef",
-            title = "Orientación Preventiva y Defensa Financiera",
-            severity = "media",
-            procedure = if (matchedApp != null && !matchedApp.isRegisteredCondusef) LegalProcedureType.MP_088 else LegalProcedureType.CONDUSEF,
-            causa = "Aclaración o inconformidad por servicio financiero",
-            legalBasis = "Artículos 50 Bis y 68 de la LPDUSF.",
-            summary = "Describe con mayor detalle si hubo cargos no reconocidos, transferencia SPEI, amenazas de cobranza, solicitud de anticipo o negativa de cancelación para afinar la ruta procesal.",
-            steps = listOf(
-                "Verifica si la empresa está regulada en el Directorio SIPRES.",
-                "Reúne estados de cuenta, folios de atención, capturas de pantalla y comprobantes SPEI.",
-                "Si es entidad regulada, inicia aclaración ante su UNE o queja formal en CONDUSEF."
-            ),
-            weightedPatterns = emptyList()
-        )
+        if (bestScenario == null) {
+            return fromHeuristicResult(hRes).copy(
+                detectedSipres = matchedSipres,
+                detectedLoanApp = matchedApp,
+                extractedAmount = extractedAmount
+            )
+        }
 
         return ForenseAnalysisResult(
-            scenarioId = chosen.id,
-            title = chosen.title,
-            severity = chosen.severity,
-            recommendedProcedure = chosen.procedure,
-            suggestedCausa = chosen.causa,
-            legalBasis = chosen.legalBasis,
-            summary = chosen.summary,
-            actionSteps = chosen.steps,
+            scenarioId = bestScenario.id,
+            title = bestScenario.title,
+            severity = bestScenario.severity,
+            recommendedProcedure = bestScenario.procedure,
+            suggestedCausa = bestScenario.causa,
+            legalBasis = bestScenario.legalBasis,
+            summary = bestScenario.summary,
+            actionSteps = bestScenario.steps,
             detectedSipres = matchedSipres,
             detectedLoanApp = matchedApp,
-            extractedAmount = extractedAmount
+            extractedAmount = extractedAmount,
+            heuristicResult = hRes
         )
     }
 }

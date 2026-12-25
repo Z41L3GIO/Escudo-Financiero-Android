@@ -1,15 +1,21 @@
 package com.example.ui.viewmodel
 
 import android.app.Application
+import android.content.Intent
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.core.content.IntentCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.model.ComplaintDraft
+import com.example.data.model.FraudCatalogData
 import com.example.data.model.LegalProcedureType
 import com.example.data.model.LoanAppRecord
 import com.example.data.model.SipresEntity
 import com.example.data.model.VaultMetadata
 import com.example.data.repository.EscudoRepository
 import com.example.data.vault.EncryptedLocalVault
+import com.example.domain.AndroidOcrQrScanner
 import com.example.domain.CalendarioCnbvEngine
 import com.example.domain.CreditAuditResult
 import com.example.domain.CreditProductType
@@ -18,14 +24,23 @@ import com.example.domain.CurpValidationResult
 import com.example.domain.CurpValidator
 import com.example.domain.DeadlinePreset
 import com.example.domain.EscudoBotEngine
+import com.example.domain.EscudoEmlParser
+import com.example.domain.EscudoHeuristicsEngine
 import com.example.domain.ForenseAnalysisResult
 import com.example.domain.GeneratedPdfInfo
+import com.example.domain.HeuristicOptions
+import com.example.domain.ImageEvidenceMeta
 import com.example.domain.IvaRegimen
 import com.example.domain.LegalPdfGenerator
 import com.example.domain.LenderVerificationStatus
 import com.example.domain.MoratoriosResult
+import com.example.domain.OcrMeta
 import com.example.domain.PaymentFrequency
+import com.example.domain.QrAuditResult
+import com.example.domain.QrPayloadAuditor
 import com.example.domain.RoadmapResult
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -34,6 +49,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+import java.io.File
 import java.time.LocalDate
 
 enum class AppDestination(val label: String) {
@@ -82,6 +100,7 @@ class EscudoViewModel(application: Application) : AndroidViewModel(application) 
 
     private val repository = EscudoRepository(application)
     private val vault = EncryptedLocalVault(application)
+    private val databasesReady = CompletableDeferred<Unit>()
 
     val darkThemePreference: StateFlow<Boolean?> = repository.darkThemePreference
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
@@ -92,7 +111,7 @@ class EscudoViewModel(application: Application) : AndroidViewModel(application) 
     private val _auditorSubTab = MutableStateFlow(0) // 0=CAT, 1=Moratorios, 2=Calendario CNBV
     val auditorSubTab: StateFlow<Int> = _auditorSubTab.asStateFlow()
 
-    private val _escritosSubTab = MutableStateFlow(0) // 0=Generador PDF, 1=EscudoBot Forense, 2=Bóveda
+    private val _escritosSubTab = MutableStateFlow(0) // 0=Generador PDF, 1=Laboratorio Heurístico, 2=Bóveda
     val escritosSubTab: StateFlow<Int> = _escritosSubTab.asStateFlow()
 
     private val _isLoadingData = MutableStateFlow(true)
@@ -103,6 +122,9 @@ class EscudoViewModel(application: Application) : AndroidViewModel(application) 
 
     private val _loanAppsAll = MutableStateFlow<List<LoanAppRecord>>(emptyList())
     val loanAppsAll: StateFlow<List<LoanAppRecord>> = _loanAppsAll.asStateFlow()
+
+    private val _fraudCatalog = MutableStateFlow<FraudCatalogData?>(null)
+    val fraudCatalog: StateFlow<FraudCatalogData?> = _fraudCatalog.asStateFlow()
 
     // SIPRES search & filter
     private val _sipresQuery = MutableStateFlow("")
@@ -213,12 +235,42 @@ class EscudoViewModel(application: Application) : AndroidViewModel(application) 
         CalendarioCnbvEngine.computeRoadmap(LocalDate.now(), DeadlinePreset.CONDUSEF_20D, "")
     )
 
-    // Forense EscudoBot
+    // Forense Multimodal v3.5 & EscudoBot v4
+    private val _forenseTab = MutableStateFlow(0) // 0=Mensaje, 1=OCR/QR, 2=URL, 3=Correo .eml, 4=CLABE
+    val forenseTab: StateFlow<Int> = _forenseTab.asStateFlow()
+
     private val _forenseInput = MutableStateFlow("")
     val forenseInput: StateFlow<String> = _forenseInput.asStateFlow()
 
+    private val _forenseUrlInput = MutableStateFlow("")
+    val forenseUrlInput: StateFlow<String> = _forenseUrlInput.asStateFlow()
+
+    private val _forenseEmlInput = MutableStateFlow("")
+    val forenseEmlInput: StateFlow<String> = _forenseEmlInput.asStateFlow()
+
+    private val _forenseOcrText = MutableStateFlow("")
+    val forenseOcrText: StateFlow<String> = _forenseOcrText.asStateFlow()
+
+    private val _forenseImageMeta = MutableStateFlow<ImageEvidenceMeta?>(null)
+    val forenseImageMeta: StateFlow<ImageEvidenceMeta?> = _forenseImageMeta.asStateFlow()
+
+    private var lastOcrMeta: OcrMeta? = null
+    private var lastQrAudit: QrAuditResult? = null
+
+    private val _isScanningMedia = MutableStateFlow(false)
+    val isScanningMedia: StateFlow<Boolean> = _isScanningMedia.asStateFlow()
+
+    private val _scanStatusLabel = MutableStateFlow<String?>(null)
+    val scanStatusLabel: StateFlow<String?> = _scanStatusLabel.asStateFlow()
+
     private val _forenseResult = MutableStateFlow<ForenseAnalysisResult?>(null)
     val forenseResult: StateFlow<ForenseAnalysisResult?> = _forenseResult.asStateFlow()
+
+    private val _pendingPrefillResult = MutableStateFlow<ForenseAnalysisResult?>(null)
+    val pendingPrefillResult: StateFlow<ForenseAnalysisResult?> = _pendingPrefillResult.asStateFlow()
+
+    private val _shareOriginBanner = MutableStateFlow<String?>(null)
+    val shareOriginBanner: StateFlow<String?> = _shareOriginBanner.asStateFlow()
 
     // Complaint Draft + CURP + PDF + Vault
     private val _draft = MutableStateFlow(ComplaintDraft())
@@ -245,18 +297,32 @@ class EscudoViewModel(application: Application) : AndroidViewModel(application) 
         refreshVault()
     }
 
+    private fun buildHeuristicOptions(ocrMeta: OcrMeta? = null, qrAudit: QrAuditResult? = null): HeuristicOptions {
+        return HeuristicOptions(
+            sipresDb = _sipresAll.value,
+            appsDb = _loanAppsAll.value,
+            fraudCatalog = _fraudCatalog.value,
+            ocrMeta = ocrMeta,
+            qrAudit = qrAudit
+        )
+    }
+
     private fun loadDatabases() {
         viewModelScope.launch {
             _isLoadingData.value = true
-            runCatching {
+            try {
                 val sipres = repository.loadSipresDatabase()
                 val apps = repository.loadLoanAppsDatabase()
+                val catalog = repository.loadFraudCatalog()
                 _sipresAll.value = sipres
                 _loanAppsAll.value = apps
-            }.onFailure {
-                _snackbarMessage.value = "Error al cargar bases locales: ${it.message}"
+                _fraudCatalog.value = catalog
+            } catch (err: Exception) {
+                _snackbarMessage.value = "Error al cargar bases locales: ${err.message}"
+            } finally {
+                _isLoadingData.value = false
+                if (!databasesReady.isCompleted) databasesReady.complete(Unit)
             }
-            _isLoadingData.value = false
         }
     }
 
@@ -290,7 +356,13 @@ class EscudoViewModel(application: Application) : AndroidViewModel(application) 
         _calendarState.update(transform)
     }
 
+    // --- Forense Multimodal ---
+    fun setForenseTab(tab: Int) { _forenseTab.value = tab }
     fun updateForenseInput(text: String) { _forenseInput.value = text }
+    fun updateForenseUrlInput(url: String) { _forenseUrlInput.value = url }
+    fun updateForenseEmlInput(eml: String) { _forenseEmlInput.value = eml }
+    fun updateForenseOcrText(text: String) { _forenseOcrText.value = text }
+    fun dismissShareBanner() { _shareOriginBanner.value = null }
 
     fun runForenseAnalysis(overrideText: String? = null) {
         val text = (overrideText ?: _forenseInput.value).trim()
@@ -299,25 +371,271 @@ class EscudoViewModel(application: Application) : AndroidViewModel(application) 
             return
         }
         if (overrideText != null) _forenseInput.value = overrideText
-        _forenseResult.value = EscudoBotEngine.analyze(text, _sipresAll.value, _loanAppsAll.value)
+        _forenseResult.value = EscudoBotEngine.analyze(
+            rawText = text,
+            sipresList = _sipresAll.value,
+            loanApps = _loanAppsAll.value,
+            fraudCatalog = _fraudCatalog.value
+        )
     }
 
-    fun applyForenseToComplaint(result: ForenseAnalysisResult) {
-        _draft.update {
-            it.copy(
-                procedureId = result.recommendedProcedure.id,
-                entidadNombre = result.detectedSipres?.displayName
-                    ?: result.detectedLoanApp?.app
-                    ?: it.entidadNombre,
-                entidadFolio = result.detectedSipres?.f ?: "",
-                causa = result.suggestedCausa,
-                montoReclamado = result.extractedAmount ?: it.montoReclamado,
-                narrativaHechos = _forenseInput.value.ifBlank { it.narrativaHechos }
-            )
+    fun runUrlAnalysis(overrideUrl: String? = null) {
+        val url = (overrideUrl ?: _forenseUrlInput.value).trim()
+        if (url.isEmpty()) {
+            _snackbarMessage.value = "Pega un enlace URL para auditarlo."
+            return
+        }
+        if (overrideUrl != null) _forenseUrlInput.value = overrideUrl
+        val hRes = EscudoHeuristicsEngine.analyzeUrl(url, buildHeuristicOptions())
+        _forenseResult.value = EscudoBotEngine.fromHeuristicResult(hRes)
+    }
+
+    fun runEmlAnalysis(overrideEml: String? = null) {
+        val eml = (overrideEml ?: _forenseEmlInput.value).trim()
+        if (eml.isEmpty()) {
+            _snackbarMessage.value = "Importa un archivo .eml o pega el código fuente del correo."
+            return
+        }
+        if (overrideEml != null) _forenseEmlInput.value = overrideEml
+        val hRes = EscudoEmlParser.analyzeEml(eml, buildHeuristicOptions())
+        _forenseResult.value = EscudoBotEngine.fromHeuristicResult(hRes)
+    }
+
+    fun loadSamplePhishingEml() {
+        _forenseTab.value = 3
+        _forenseEmlInput.value = EscudoEmlParser.SAMPLE_PHISHING_EML
+        runEmlAnalysis(EscudoEmlParser.SAMPLE_PHISHING_EML)
+    }
+
+    fun loadSampleLegitEml() {
+        _forenseTab.value = 3
+        _forenseEmlInput.value = EscudoEmlParser.SAMPLE_LEGIT_EML
+        runEmlAnalysis(EscudoEmlParser.SAMPLE_LEGIT_EML)
+    }
+
+    fun analyzeImageUri(uri: Uri, tempCaptureFile: File? = null) {
+        viewModelScope.launch {
+            _forenseTab.value = 1
+            _isScanningMedia.value = true
+            _scanStatusLabel.value = "Depurando EXIF y ejecutando OCR + QR en dispositivo..."
+            try {
+                val scan = AndroidOcrQrScanner.scanImageUri(getApplication(), uri, tempCaptureFile)
+                _forenseImageMeta.value = scan.meta
+                _forenseOcrText.value = scan.ocrText
+                lastOcrMeta = scan.ocrMeta
+
+                val optsBase = buildHeuristicOptions()
+                val qrAudit = scan.qrRawPayload?.let { QrPayloadAuditor.inspectQrPayload(it, optsBase) }
+                lastQrAudit = qrAudit
+
+                val fused = EscudoHeuristicsEngine.analyzeImageEvidence(
+                    meta = scan.meta,
+                    transcribedText = scan.ocrText,
+                    options = buildHeuristicOptions(ocrMeta = scan.ocrMeta, qrAudit = qrAudit)
+                )
+                _forenseResult.value = EscudoBotEngine.fromHeuristicResult(fused)
+
+                val summary = buildString {
+                    append("Escaneo listo (${scan.ocrMeta.elapsedMs} ms)")
+                    if (qrAudit != null) append(" • QR: ${qrAudit.payloadType}")
+                    if (scan.ocrText.isNotBlank()) append(" • OCR ${scan.ocrMeta.confidence}%")
+                }
+                _scanStatusLabel.value = summary
+                _snackbarMessage.value = summary
+            } catch (err: Exception) {
+                runCatching { tempCaptureFile?.delete() }
+                _scanStatusLabel.value = null
+                _snackbarMessage.value = "No se pudo analizar la imagen: ${err.message}"
+            } finally {
+                _isScanningMedia.value = false
+            }
+        }
+    }
+
+    fun reanalyzeOcrText() {
+        val meta = _forenseImageMeta.value ?: ImageEvidenceMeta(name = "captura_manual.png", exifSanitized = true)
+        val text = _forenseOcrText.value.trim()
+        if (text.isEmpty() && lastQrAudit == null) {
+            _snackbarMessage.value = "Selecciona una imagen o pega el texto visible primero."
+            return
+        }
+        val fused = EscudoHeuristicsEngine.analyzeImageEvidence(
+            meta = meta,
+            transcribedText = text,
+            options = buildHeuristicOptions(ocrMeta = lastOcrMeta, qrAudit = lastQrAudit)
+        )
+        _forenseResult.value = EscudoBotEngine.fromHeuristicResult(fused)
+    }
+
+    fun analyzeEmlUri(uri: Uri) {
+        viewModelScope.launch {
+            _forenseTab.value = 3
+            _isScanningMedia.value = true
+            _scanStatusLabel.value = "Leyendo correo .eml localmente..."
+            try {
+                val maxBytes = 10 * 1024 * 1024
+                val rawEml = withContext(Dispatchers.IO) {
+                    val resolver = getApplication<Application>().contentResolver
+                    resolver.openInputStream(uri)?.use { stream ->
+                        val buffer = ByteArray(8192)
+                        val out = ByteArrayOutputStream()
+                        var total = 0
+                        while (true) {
+                            val read = stream.read(buffer)
+                            if (read <= 0) break
+                            total += read
+                            if (total > maxBytes) error("El archivo .eml supera el límite local de 10 MB.")
+                            out.write(buffer, 0, read)
+                        }
+                        out.toString(Charsets.UTF_8.name())
+                    } ?: error("No se pudo abrir el archivo .eml.")
+                }
+                _forenseEmlInput.value = rawEml
+                runEmlAnalysis(rawEml)
+                _scanStatusLabel.value = "Correo .eml auditado localmente."
+            } catch (err: Exception) {
+                _scanStatusLabel.value = null
+                _snackbarMessage.value = "Error al leer .eml: ${err.message}"
+            } finally {
+                _isScanningMedia.value = false
+            }
+        }
+    }
+
+    // --- Safe Prefill Confirmation Flow ---
+    private fun hasMeaningfulDraftContent(d: ComplaintDraft): Boolean {
+        val defaultDraft = ComplaintDraft()
+        return d.nombre.isNotBlank() ||
+            d.curp.isNotBlank() ||
+            d.entidadNombre.isNotBlank() ||
+            d.montoReclamado.isNotBlank() ||
+            d.narrativaHechos.isNotBlank() ||
+            (d.causa.isNotBlank() && d.causa != defaultDraft.causa)
+    }
+
+    fun requestApplyForenseToComplaint(result: ForenseAnalysisResult) {
+        if (hasMeaningfulDraftContent(_draft.value)) {
+            _pendingPrefillResult.value = result
+        } else {
+            applyForenseToComplaint(result, preserveExisting = false)
+        }
+    }
+
+    fun dismissPrefillConfirm() {
+        _pendingPrefillResult.value = null
+    }
+
+    fun applyForenseToComplaint(result: ForenseAnalysisResult, preserveExisting: Boolean = false) {
+        _pendingPrefillResult.value = null
+        val evidenceText = result.heuristicResult?.evidenceExcerpt?.takeIf { it.isNotBlank() }
+            ?: _forenseInput.value.ifBlank { _forenseOcrText.value.ifBlank { _forenseUrlInput.value } }
+        val resumenAnexo = buildString {
+            append("[Dictamen EscudoBot v4 — ${result.title} | Severidad: ${result.severity.uppercase()}]")
+            if (result.heuristicResult != null) append(" Puntaje de riesgo: ${result.heuristicResult.score}/100.")
+            if (evidenceText.isNotBlank()) append("\nEvidencia analizada:\n${evidenceText.take(600)}")
+        }
+        val detectedEntity = result.detectedSipres?.displayName ?: result.detectedLoanApp?.app
+
+        _draft.update { cur ->
+            if (preserveExisting) {
+                cur.copy(
+                    entidadNombre = cur.entidadNombre.ifBlank { detectedEntity ?: "" },
+                    entidadFolio = cur.entidadFolio.ifBlank { result.detectedSipres?.f ?: "" },
+                    montoReclamado = cur.montoReclamado.ifBlank { result.extractedAmount ?: "" },
+                    narrativaHechos = if (cur.narrativaHechos.isBlank()) resumenAnexo else "${cur.narrativaHechos}\n\n$resumenAnexo"
+                )
+            } else {
+                cur.copy(
+                    procedureId = result.recommendedProcedure.id,
+                    entidadNombre = detectedEntity ?: cur.entidadNombre,
+                    entidadFolio = result.detectedSipres?.f ?: "",
+                    causa = result.suggestedCausa,
+                    montoReclamado = result.extractedAmount ?: cur.montoReclamado,
+                    narrativaHechos = if (evidenceText.isNotBlank()) resumenAnexo else cur.narrativaHechos
+                )
+            }
         }
         _escritosSubTab.value = 0
         _currentTab.value = AppDestination.ESCRITOS
-        _snackbarMessage.value = "Escrito prellenado con diagnóstico de EscudoBot."
+        _snackbarMessage.value = if (preserveExisting) {
+            "Evidencia anexada preservando tus datos existentes."
+        } else {
+            "Escrito prellenado con diagnóstico de EscudoBot v4."
+        }
+    }
+
+    // --- Share Sheet Intent Handler ---
+    fun handleIncomingIntent(intent: Intent?) {
+        if (intent == null) return
+        val action = intent.action ?: return
+        if (action != Intent.ACTION_SEND && action != Intent.ACTION_VIEW) return
+
+        viewModelScope.launch {
+            databasesReady.await()
+            val mime = (intent.type ?: "").lowercase()
+            when (action) {
+                Intent.ACTION_SEND -> {
+                    val streamUri = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
+                    val sharedText = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim()
+                    when {
+                        mime.startsWith("image/") && streamUri != null -> {
+                            _currentTab.value = AppDestination.ESCRITOS
+                            _escritosSubTab.value = 1
+                            _forenseTab.value = 1
+                            _shareOriginBanner.value = "Imagen recibida desde el menú Compartir de Android — procesando localmente con ML Kit."
+                            analyzeImageUri(streamUri)
+                        }
+                        (mime == "message/rfc822" || isEmlUri(streamUri)) && streamUri != null -> {
+                            _currentTab.value = AppDestination.ESCRITOS
+                            _escritosSubTab.value = 1
+                            _forenseTab.value = 3
+                            _shareOriginBanner.value = "Correo .eml recibido desde Compartir — auditando encabezados y MIME localmente."
+                            analyzeEmlUri(streamUri)
+                        }
+                        !sharedText.isNullOrBlank() -> {
+                            _currentTab.value = AppDestination.ESCRITOS
+                            _escritosSubTab.value = 1
+                            val isBareUrl = !sharedText.any { it.isWhitespace() } &&
+                                Regex("^(?:hxxps?://|https?://|www\\.)", RegexOption.IGNORE_CASE).containsMatchIn(sharedText)
+                            if (isBareUrl) {
+                                _forenseTab.value = 2
+                                _shareOriginBanner.value = "Enlace recibido desde Compartir — auditando dominio y phishing localmente."
+                                runUrlAnalysis(sharedText)
+                            } else {
+                                _forenseTab.value = 0
+                                _shareOriginBanner.value = "Texto recibido desde Compartir — evaluado con motor híbrido v3.5.0 offline."
+                                runForenseAnalysis(sharedText)
+                            }
+                        }
+                    }
+                }
+                Intent.ACTION_VIEW -> {
+                    val dataUri = intent.data ?: return@launch
+                    if (mime == "message/rfc822" || isEmlUri(dataUri)) {
+                        _currentTab.value = AppDestination.ESCRITOS
+                        _escritosSubTab.value = 1
+                        _forenseTab.value = 3
+                        _shareOriginBanner.value = "Archivo .eml abierto localmente — sin conexión a servidores."
+                        analyzeEmlUri(dataUri)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun isEmlUri(uri: Uri?): Boolean {
+        if (uri == null) return false
+        val path = (uri.lastPathSegment ?: "").lowercase()
+        if (path.endsWith(".eml")) return true
+        return runCatching {
+            getApplication<Application>().contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                ?.use { c ->
+                    if (c.moveToFirst()) {
+                        val idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                        if (idx >= 0 && !c.isNull(idx)) c.getString(idx).lowercase().endsWith(".eml") else false
+                    } else false
+                } ?: false
+        }.getOrDefault(false)
     }
 
     fun startComplaintForSipres(entity: SipresEntity) {
@@ -420,12 +738,22 @@ class EscudoViewModel(application: Application) : AndroidViewModel(application) 
     fun executePanicWipe() {
         viewModelScope.launch {
             vault.wipeAll()
+            AndroidOcrQrScanner.clearTempCaptures(getApplication())
             _draft.value = ComplaintDraft()
             _forenseInput.value = ""
+            _forenseUrlInput.value = ""
+            _forenseEmlInput.value = ""
+            _forenseOcrText.value = ""
+            _forenseImageMeta.value = null
+            lastOcrMeta = null
+            lastQrAudit = null
+            _scanStatusLabel.value = null
+            _shareOriginBanner.value = null
+            _pendingPrefillResult.value = null
             _forenseResult.value = null
             _generatedPdf.value = null
             refreshVault()
-            _snackbarMessage.value = "Borrado de emergencia completado: borradores, PDFs y bóveda eliminados."
+            _snackbarMessage.value = "Borrado de emergencia completado: borradores, PDFs, capturas OCR y bóveda eliminados."
         }
     }
 
