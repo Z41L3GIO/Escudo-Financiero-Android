@@ -10,11 +10,13 @@ import android.net.Uri
 import android.os.Build
 import android.provider.OpenableColumns
 import com.google.android.gms.tasks.Task
+import com.google.mlkit.vision.barcode.BarcodeScanner
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.TextRecognizer
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -43,6 +45,77 @@ object AndroidOcrQrScanner {
 
     private const val MAX_IMAGE_SIDE = 1800
     private const val TEMP_CAPTURES_DIR = "ocr_captures"
+
+    private val MULTI_HORIZ_SPACE_RE = Regex("[ \\t]{2,}")
+    private val MULTI_NEWLINE_RE = Regex("\\n{3,}")
+
+    private val barcodeOptions: BarcodeScannerOptions by lazy {
+        BarcodeScannerOptions.Builder()
+            .setBarcodeFormats(
+                Barcode.FORMAT_QR_CODE,
+                Barcode.FORMAT_AZTEC,
+                Barcode.FORMAT_DATA_MATRIX,
+                Barcode.FORMAT_PDF417
+            )
+            .build()
+    }
+
+    private val clientLock = Any()
+    private var cachedBarcodeScanner: BarcodeScanner? = null
+    private var cachedTextRecognizer: TextRecognizer? = null
+    private var activeScans = 0
+    private var closeRequested = false
+
+    private fun acquireClients(): Pair<BarcodeScanner, TextRecognizer> = synchronized(clientLock) {
+        closeRequested = false
+        activeScans++
+        val barcode = cachedBarcodeScanner ?: BarcodeScanning.getClient(barcodeOptions).also {
+            cachedBarcodeScanner = it
+        }
+        val text = cachedTextRecognizer ?: TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS).also {
+            cachedTextRecognizer = it
+        }
+        barcode to text
+    }
+
+    private fun releaseScan() {
+        var toCloseBarcode: BarcodeScanner? = null
+        var toCloseText: TextRecognizer? = null
+        synchronized(clientLock) {
+            if (activeScans > 0) activeScans--
+            if (activeScans == 0 && closeRequested) {
+                toCloseBarcode = cachedBarcodeScanner
+                toCloseText = cachedTextRecognizer
+                cachedBarcodeScanner = null
+                cachedTextRecognizer = null
+                closeRequested = false
+            }
+        }
+        toCloseBarcode?.let { runCatching { it.close() } }
+        toCloseText?.let { runCatching { it.close() } }
+    }
+
+    /**
+     * Cierra de forma controlada los clientes ML Kit en caché cuando no hay escaneos en curso.
+     * Si hay un escaneo activo, difiere el cierre hasta que finalice.
+     */
+    fun closeClients() {
+        var toCloseBarcode: BarcodeScanner? = null
+        var toCloseText: TextRecognizer? = null
+        synchronized(clientLock) {
+            if (activeScans > 0) {
+                closeRequested = true
+            } else {
+                toCloseBarcode = cachedBarcodeScanner
+                toCloseText = cachedTextRecognizer
+                cachedBarcodeScanner = null
+                cachedTextRecognizer = null
+                closeRequested = false
+            }
+        }
+        toCloseBarcode?.let { runCatching { it.close() } }
+        toCloseText?.let { runCatching { it.close() } }
+    }
 
     private suspend fun <T> Task<T>.awaitTask(): T = suspendCancellableCoroutine { cont ->
         addOnSuccessListener { result ->
@@ -135,16 +208,7 @@ object AndroidOcrQrScanner {
             runCatching { deleteSourceFile?.delete() }
         }
 
-        val barcodeOptions = BarcodeScannerOptions.Builder()
-            .setBarcodeFormats(
-                Barcode.FORMAT_QR_CODE,
-                Barcode.FORMAT_AZTEC,
-                Barcode.FORMAT_DATA_MATRIX,
-                Barcode.FORMAT_PDF417
-            )
-            .build()
-        val barcodeScanner = BarcodeScanning.getClient(barcodeOptions)
-        val textRecognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+        val (barcodeScanner, textRecognizer) = acquireClients()
 
         try {
             val inputImage = InputImage.fromBitmap(cleanBitmap, 0)
@@ -160,8 +224,8 @@ object AndroidOcrQrScanner {
                         val visionText = textRecognizer.process(inputImage).awaitTask()
                         val cleanedText = visionText.text
                             .replace("\r\n", "\n")
-                            .replace(Regex("[ \\t]{2,}"), " ")
-                            .replace(Regex("\\n{3,}"), "\n\n")
+                            .replace(MULTI_HORIZ_SPACE_RE, " ")
+                            .replace(MULTI_NEWLINE_RE, "\n\n")
                             .trim()
                         val confidences = mutableListOf<Float>()
                         for (block in visionText.textBlocks) {
@@ -202,8 +266,7 @@ object AndroidOcrQrScanner {
                 qrRawPayload = qrPayload
             )
         } finally {
-            runCatching { barcodeScanner.close() }
-            runCatching { textRecognizer.close() }
+            releaseScan()
             if (!cleanBitmap.isRecycled) cleanBitmap.recycle()
         }
     }

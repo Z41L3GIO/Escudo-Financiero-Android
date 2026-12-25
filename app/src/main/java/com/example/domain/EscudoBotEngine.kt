@@ -6,6 +6,7 @@ import com.example.data.model.LoanAppRecord
 import com.example.data.model.SipresEntity
 import com.example.data.repository.EscudoRepository
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 
 data class ForenseAnalysisResult(
     val scenarioId: String,
@@ -243,6 +244,19 @@ object EscudoBotEngine {
         Regex("\\b(plata|platacard)\\b") to listOf("banco plata")
     )
 
+    private val AMOUNT_RE = Regex("\\$?\\s*([0-9]{1,3}(?:,[0-9]{3})+(?:\\.[0-9]{1,2})?|[0-9]{3,7}(?:\\.[0-9]{1,2})?)")
+    private val WORD_BOUNDARY_CACHE = ConcurrentHashMap<String, Regex>()
+    private const val MAX_BOUNDARY_CACHE_SIZE = 2048
+
+    private fun wordBoundaryRegex(normTerm: String): Regex {
+        WORD_BOUNDARY_CACHE[normTerm]?.let { return it }
+        val compiled = Regex("\\b${Regex.escape(normTerm)}\\b")
+        if (WORD_BOUNDARY_CACHE.size < MAX_BOUNDARY_CACHE_SIZE) {
+            WORD_BOUNDARY_CACHE.putIfAbsent(normTerm, compiled)
+        }
+        return compiled
+    }
+
     private val AMBIGUOUS_LEGACY_APPS = setOf(
         "dinero hoy", "efectivo hoy", "mi credito", "mi prestamo", "mi peso", "pago facil",
         "dinero rapido", "apoyo economico", "si sale", "para mia", "claro", "ala", "alas", "nu",
@@ -316,7 +330,7 @@ object EscudoBotEngine {
         val matchedApp = hRes.matchedApp ?: loanApps.firstOrNull { app ->
             val appNorm = EscudoRepository.normalizeText(app.app)
             appNorm.length >= 4 && appNorm !in AMBIGUOUS_LEGACY_APPS &&
-                Regex("\\b${Regex.escape(appNorm)}\\b").containsMatchIn(norm)
+                wordBoundaryRegex(appNorm).containsMatchIn(norm)
         }
 
         var matchedSipres: SipresEntity? = hRes.matchedEnt
@@ -336,7 +350,7 @@ object EscudoBotEngine {
         if (matchedSipres == null) {
             matchedSipres = sipresList.firstOrNull { entity ->
                 val shortNorm = EscudoRepository.normalizeText(entity.n)
-                shortNorm.length >= 4 && entity.activa && Regex("\\b${Regex.escape(shortNorm)}\\b").containsMatchIn(norm)
+                shortNorm.length >= 4 && entity.activa && wordBoundaryRegex(shortNorm).containsMatchIn(norm)
             }
         }
 
@@ -357,7 +371,7 @@ object EscudoBotEngine {
         }
 
         val amountFromIoc = hRes.iocs.amounts.firstOrNull()?.let(::formatAmountForDraft)
-        val amountMatch = Regex("\\$?\\s*([0-9]{1,3}(?:,[0-9]{3})+(?:\\.[0-9]{1,2})?|[0-9]{3,7}(?:\\.[0-9]{1,2})?)").find(rawText)
+        val amountMatch = AMOUNT_RE.find(rawText)
         val extractedAmount = amountFromIoc ?: amountMatch?.groupValues?.getOrNull(1)?.replace(",", "")
 
         if (bestScenario == null) {

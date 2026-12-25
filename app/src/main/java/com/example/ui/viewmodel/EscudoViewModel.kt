@@ -41,11 +41,15 @@ import com.example.domain.QrPayloadAuditor
 import com.example.domain.RoadmapResult
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -136,12 +140,17 @@ class EscudoViewModel(application: Application) : AndroidViewModel(application) 
     private val _sipresOnlyActive = MutableStateFlow(true)
     val sipresOnlyActive: StateFlow<Boolean> = _sipresOnlyActive.asStateFlow()
 
-    val sipresSectors: StateFlow<List<String>> = _sipresAll.combine(_sipresSectorFilter) { list, _ ->
+    val sipresSectors: StateFlow<List<String>> = _sipresAll.map { list ->
         listOf("TODOS") + list.map { it.t }.filter { it.isNotBlank() }.distinct().sorted()
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), listOf("TODOS"))
+    }.flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), listOf("TODOS"))
 
+    @OptIn(FlowPreview::class)
     val filteredSipres: StateFlow<List<SipresEntity>> = combine(
-        _sipresAll, _sipresQuery, _sipresSectorFilter, _sipresOnlyActive
+        _sipresAll,
+        _sipresQuery.debounce { if (it.isEmpty()) 0L else 150L },
+        _sipresSectorFilter,
+        _sipresOnlyActive
     ) { list, q, sector, onlyActive ->
         val normQ = EscudoRepository.normalizeText(q)
         list.filter { entity ->
@@ -154,7 +163,8 @@ class EscudoViewModel(application: Application) : AndroidViewModel(application) 
                 EscudoRepository.normalizeText(entity.t).contains(normQ)
             matchesActive && matchesSector && matchesQuery
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    }.flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     // Radar Apps search & filter
     private val _radarQuery = MutableStateFlow("")
@@ -163,8 +173,11 @@ class EscudoViewModel(application: Application) : AndroidViewModel(application) 
     private val _radarFilter = MutableStateFlow(RadarFilter.ALL)
     val radarFilter: StateFlow<RadarFilter> = _radarFilter.asStateFlow()
 
+    @OptIn(FlowPreview::class)
     val filteredLoanApps: StateFlow<List<LoanAppRecord>> = combine(
-        _loanAppsAll, _radarQuery, _radarFilter
+        _loanAppsAll,
+        _radarQuery.debounce { if (it.isEmpty()) 0L else 150L },
+        _radarFilter
     ) { list, q, filter ->
         val normQ = EscudoRepository.normalizeText(q)
         list.filter { app ->
@@ -177,13 +190,14 @@ class EscudoViewModel(application: Application) : AndroidViewModel(application) 
             val matchesQuery = normQ.isEmpty() || EscudoRepository.normalizeText(app.app).contains(normQ)
             matchesFilter && matchesQuery
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    }.flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     // Credit Auditor
     private val _creditState = MutableStateFlow(CreditCalculatorUiState())
     val creditState: StateFlow<CreditCalculatorUiState> = _creditState.asStateFlow()
 
-    val creditAuditResult: StateFlow<CreditAuditResult> = _creditState.combine(_sipresAll) { st, _ ->
+    val creditAuditResult: StateFlow<CreditAuditResult> = _creditState.map { st ->
         CreditoAuditEngine.auditCredit(
             montoInput = st.monto.toDoubleOrNull() ?: 15000.0,
             frequency = st.frecuencia,
@@ -207,7 +221,7 @@ class EscudoViewModel(application: Application) : AndroidViewModel(application) 
         )
     )
 
-    val moratoriosResult: StateFlow<MoratoriosResult> = _creditState.combine(_sipresAll) { st, _ ->
+    val moratoriosResult: StateFlow<MoratoriosResult> = _creditState.map { st ->
         CreditoAuditEngine.calcMoratoriosYAnatocismo(
             capitalVencidoInput = st.capitalVencido.toDoubleOrNull() ?: 0.0,
             tasaOrdinariaAnualInput = st.tasaOrdinaria.toDoubleOrNull() ?: 0.0,
@@ -227,7 +241,7 @@ class EscudoViewModel(application: Application) : AndroidViewModel(application) 
     private val _calendarState = MutableStateFlow(CalendarUiState())
     val calendarState: StateFlow<CalendarUiState> = _calendarState.asStateFlow()
 
-    val calendarRoadmap: StateFlow<RoadmapResult> = _calendarState.combine(_sipresAll) { st, _ ->
+    val calendarRoadmap: StateFlow<RoadmapResult> = _calendarState.map { st ->
         CalendarioCnbvEngine.computeRoadmap(st.startDate, st.preset, st.entityName)
     }.stateIn(
         viewModelScope,
@@ -276,7 +290,7 @@ class EscudoViewModel(application: Application) : AndroidViewModel(application) 
     private val _draft = MutableStateFlow(ComplaintDraft())
     val draft: StateFlow<ComplaintDraft> = _draft.asStateFlow()
 
-    val curpValidation: StateFlow<CurpValidationResult> = _draft.combine(_sipresAll) { d, _ ->
+    val curpValidation: StateFlow<CurpValidationResult> = _draft.map { d ->
         CurpValidator.validate(d.curp)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), CurpValidator.validate(""))
 
@@ -371,12 +385,20 @@ class EscudoViewModel(application: Application) : AndroidViewModel(application) 
             return
         }
         if (overrideText != null) _forenseInput.value = overrideText
-        _forenseResult.value = EscudoBotEngine.analyze(
-            rawText = text,
-            sipresList = _sipresAll.value,
-            loanApps = _loanAppsAll.value,
-            fraudCatalog = _fraudCatalog.value
-        )
+        val sipresSnapshot = _sipresAll.value
+        val appsSnapshot = _loanAppsAll.value
+        val catalogSnapshot = _fraudCatalog.value
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.Default) {
+                EscudoBotEngine.analyze(
+                    rawText = text,
+                    sipresList = sipresSnapshot,
+                    loanApps = appsSnapshot,
+                    fraudCatalog = catalogSnapshot
+                )
+            }
+            _forenseResult.value = result
+        }
     }
 
     fun runUrlAnalysis(overrideUrl: String? = null) {
@@ -386,9 +408,21 @@ class EscudoViewModel(application: Application) : AndroidViewModel(application) 
             return
         }
         if (overrideUrl != null) _forenseUrlInput.value = overrideUrl
-        val hRes = EscudoHeuristicsEngine.analyzeUrl(url, buildHeuristicOptions())
-        _forenseResult.value = EscudoBotEngine.fromHeuristicResult(hRes)
+        val options = buildHeuristicOptions()
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.Default) {
+                val hRes = EscudoHeuristicsEngine.analyzeUrl(url, options)
+                EscudoBotEngine.fromHeuristicResult(hRes)
+            }
+            _forenseResult.value = result
+        }
     }
+
+    private suspend fun computeEmlResult(eml: String, options: HeuristicOptions): ForenseAnalysisResult =
+        withContext(Dispatchers.Default) {
+            val hRes = EscudoEmlParser.analyzeEml(eml, options)
+            EscudoBotEngine.fromHeuristicResult(hRes)
+        }
 
     fun runEmlAnalysis(overrideEml: String? = null) {
         val eml = (overrideEml ?: _forenseEmlInput.value).trim()
@@ -397,8 +431,10 @@ class EscudoViewModel(application: Application) : AndroidViewModel(application) 
             return
         }
         if (overrideEml != null) _forenseEmlInput.value = overrideEml
-        val hRes = EscudoEmlParser.analyzeEml(eml, buildHeuristicOptions())
-        _forenseResult.value = EscudoBotEngine.fromHeuristicResult(hRes)
+        val options = buildHeuristicOptions()
+        viewModelScope.launch {
+            _forenseResult.value = computeEmlResult(eml, options)
+        }
     }
 
     fun loadSamplePhishingEml() {
@@ -425,15 +461,17 @@ class EscudoViewModel(application: Application) : AndroidViewModel(application) 
                 lastOcrMeta = scan.ocrMeta
 
                 val optsBase = buildHeuristicOptions()
-                val qrAudit = scan.qrRawPayload?.let { QrPayloadAuditor.inspectQrPayload(it, optsBase) }
+                val (qrAudit, botResult) = withContext(Dispatchers.Default) {
+                    val qr = scan.qrRawPayload?.let { QrPayloadAuditor.inspectQrPayload(it, optsBase) }
+                    val fused = EscudoHeuristicsEngine.analyzeImageEvidence(
+                        meta = scan.meta,
+                        transcribedText = scan.ocrText,
+                        options = optsBase.copy(ocrMeta = scan.ocrMeta, qrAudit = qr)
+                    )
+                    qr to EscudoBotEngine.fromHeuristicResult(fused)
+                }
                 lastQrAudit = qrAudit
-
-                val fused = EscudoHeuristicsEngine.analyzeImageEvidence(
-                    meta = scan.meta,
-                    transcribedText = scan.ocrText,
-                    options = buildHeuristicOptions(ocrMeta = scan.ocrMeta, qrAudit = qrAudit)
-                )
-                _forenseResult.value = EscudoBotEngine.fromHeuristicResult(fused)
+                _forenseResult.value = botResult
 
                 val summary = buildString {
                     append("Escaneo listo (${scan.ocrMeta.elapsedMs} ms)")
@@ -455,16 +493,23 @@ class EscudoViewModel(application: Application) : AndroidViewModel(application) 
     fun reanalyzeOcrText() {
         val meta = _forenseImageMeta.value ?: ImageEvidenceMeta(name = "captura_manual.png", exifSanitized = true)
         val text = _forenseOcrText.value.trim()
-        if (text.isEmpty() && lastQrAudit == null) {
+        val qrSnapshot = lastQrAudit
+        if (text.isEmpty() && qrSnapshot == null) {
             _snackbarMessage.value = "Selecciona una imagen o pega el texto visible primero."
             return
         }
-        val fused = EscudoHeuristicsEngine.analyzeImageEvidence(
-            meta = meta,
-            transcribedText = text,
-            options = buildHeuristicOptions(ocrMeta = lastOcrMeta, qrAudit = lastQrAudit)
-        )
-        _forenseResult.value = EscudoBotEngine.fromHeuristicResult(fused)
+        val options = buildHeuristicOptions(ocrMeta = lastOcrMeta, qrAudit = qrSnapshot)
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.Default) {
+                val fused = EscudoHeuristicsEngine.analyzeImageEvidence(
+                    meta = meta,
+                    transcribedText = text,
+                    options = options
+                )
+                EscudoBotEngine.fromHeuristicResult(fused)
+            }
+            _forenseResult.value = result
+        }
     }
 
     fun analyzeEmlUri(uri: Uri) {
@@ -491,8 +536,15 @@ class EscudoViewModel(application: Application) : AndroidViewModel(application) 
                     } ?: error("No se pudo abrir el archivo .eml.")
                 }
                 _forenseEmlInput.value = rawEml
-                runEmlAnalysis(rawEml)
-                _scanStatusLabel.value = "Correo .eml auditado localmente."
+                val trimmed = rawEml.trim()
+                if (trimmed.isNotEmpty()) {
+                    _scanStatusLabel.value = "Auditando encabezados y adjuntos del correo .eml..."
+                    _forenseResult.value = computeEmlResult(trimmed, buildHeuristicOptions())
+                    _scanStatusLabel.value = "Correo .eml auditado localmente."
+                } else {
+                    _scanStatusLabel.value = null
+                    _snackbarMessage.value = "El archivo .eml está vacío."
+                }
             } catch (err: Exception) {
                 _scanStatusLabel.value = null
                 _snackbarMessage.value = "Error al leer .eml: ${err.message}"
@@ -596,7 +648,7 @@ class EscudoViewModel(application: Application) : AndroidViewModel(application) 
                             _currentTab.value = AppDestination.ESCRITOS
                             _escritosSubTab.value = 1
                             val isBareUrl = !sharedText.any { it.isWhitespace() } &&
-                                Regex("^(?:hxxps?://|https?://|www\\.)", RegexOption.IGNORE_CASE).containsMatchIn(sharedText)
+                                BARE_URL_RE.containsMatchIn(sharedText)
                             if (isBareUrl) {
                                 _forenseTab.value = 2
                                 _shareOriginBanner.value = "Enlace recibido desde Compartir — auditando dominio y phishing localmente."
@@ -758,4 +810,13 @@ class EscudoViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun consumeSnackbar() { _snackbarMessage.value = null }
+
+    override fun onCleared() {
+        AndroidOcrQrScanner.closeClients()
+        super.onCleared()
+    }
+
+    companion object {
+        private val BARE_URL_RE = Regex("^(?:hxxps?://|https?://|www\\.)", RegexOption.IGNORE_CASE)
+    }
 }

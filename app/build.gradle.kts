@@ -46,7 +46,8 @@ android {
             }
         }
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             signingConfig = if (customDebugKeystore.exists()) {
                 signingConfigs.getByName("release")
             } else {

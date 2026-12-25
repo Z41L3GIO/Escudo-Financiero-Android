@@ -60,9 +60,11 @@ class EscudoRepository(private val context: Context) {
     }
 
     companion object {
+        private val COMBINING_MARKS_RE = Regex("\\p{InCombiningDiacriticalMarks}+")
+
         fun normalizeText(input: String): String {
             val decomposed = Normalizer.normalize(input.trim().lowercase(), Normalizer.Form.NFD)
-            return decomposed.replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
+            return decomposed.replace(COMBINING_MARKS_RE, "")
         }
     }
 }
